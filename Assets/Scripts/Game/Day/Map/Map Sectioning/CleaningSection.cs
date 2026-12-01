@@ -7,7 +7,7 @@ using System.Collections;
 public class CleaningSection : NetworkBehaviour
 {
     public List<Door> necessaryDoors; //this section cant be activated unless these doors are already down
-    
+
     public List<Patient> zonePatients = new List<Patient>(); //list of patients currently in the zone, only has to be known on server
 
     public List<PlayerStats> zonePlayers = new List<PlayerStats>();
@@ -15,6 +15,14 @@ public class CleaningSection : NetworkBehaviour
     public readonly SyncVar<bool> activatable = new SyncVar<bool>();
 
     public Coroutine preparation;
+
+    [Header("Sweep")]
+    [SerializeField] private float sweepDuration = 0.8f;
+    [SerializeField] private Color sweepColor = new Color(0f, 0f, 0f, 0.85f);
+    [SerializeField] private int sweepSortingOrder = 50; // above floor and patients, below UI
+
+    private static Sprite squareSprite; // generated once, shared by every zone
+    private bool sweeping; // server only: true while a clean is in progress
 
     void Update()
     {
@@ -25,26 +33,29 @@ public class CleaningSection : NetworkBehaviour
         //if any of the necessary doors are open, this cant be used
         for (int i = 0; i < necessaryDoors.Count; i++)
         {
-            if (necessaryDoors[i])
+            if (necessaryDoors[i] && !necessaryDoors[i].closed.Value)
             {
-                if (!necessaryDoors[i].closed.Value)
+                if (preparation != null)
                 {
-                    if (preparation != null)
-                    {
-                        preparation = null;
-                    }
-                    activatable.Value = false;
-                    return;
+                    StopCoroutine(preparation);
+                    preparation = null;
                 }
+                activatable.Value = false;
+                return;
             }
         }
-        preparation = StartCoroutine(PrepareCleaning(5)); //5 seconds after doors are closed, it can be cleaned
+
+        //5 seconds after doors are closed, it can be cleaned. Only start one timer at a time.
+        if (preparation == null && !activatable.Value && !sweeping)
+        {
+            preparation = StartCoroutine(PrepareCleaning(5));
+        }
     }
 
     [ServerRpc(RequireOwnership = false)]
     public void CleanUp()
     {
-        if (!activatable.Value)
+        if (!activatable.Value || sweeping)
         {
             return;
         }
@@ -57,29 +68,10 @@ public class CleaningSection : NetworkBehaviour
             //debug youre too poor.
             return;
         }
-        //clean all patients in the zone
-        for (int i = 0; i < zonePatients.Count; i++)
-        {
-            if (zonePatients[i])
-            {
-                zonePatients[i].Contain();
-            }
-        }
-        zonePatients.Clear();
 
-        for (int i = 0; i < zonePlayers.Count; i++)
-        {
-            if (zonePlayers[i])
-            {
-                if (!zonePlayers[i].isDead.Value) //if theyre alive, kill them
-                {
-                    zonePlayers[i].Die();
-                }
-                
-            }
-        }
         activatable.Value = false;
-        
+        PlaySweepVisualAllClients();
+        StartCoroutine(ServerSweep());
     }
 
     [Server]
@@ -87,8 +79,100 @@ public class CleaningSection : NetworkBehaviour
     {
         yield return new WaitForSeconds(seconds);
         activatable.Value = true;
+        preparation = null;
     }
-    
+
+    // ─────────────────────── Sweep ───────────────────────
+    // The shadow's leading edge crosses the zone left to right, then its trailing edge follows.
+    // Anything inside the dark band gets cleaned. Anyone who makes it out the far side, or slips
+    // in behind the trailing edge, survives.
+
+    // Where the dark band is at a given point in the sweep (0 to 1), as world x positions.
+    private void GetBandEdges(float p, Bounds b, out float trailX, out float leadX)
+    {
+        float lead = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(p * 2f));
+        float trail = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(p * 2f - 1f));
+        trailX = b.min.x + b.size.x * trail;
+        leadX = b.min.x + b.size.x * lead;
+    }
+
+    [Server]
+    private IEnumerator ServerSweep()
+    {
+        Collider2D zone = GetComponent<Collider2D>();
+        if (!zone) yield break;
+        Bounds b = zone.bounds;
+
+        sweeping = true;
+        float t = 0f;
+        while (t < sweepDuration)
+        {
+            t += Time.deltaTime;
+            GetBandEdges(Mathf.Clamp01(t / sweepDuration), b, out float trailX, out float leadX);
+
+            // Copy the lists first: Contain() can move a patient out of the trigger,
+            // which removes it from zonePatients while we're looping.
+            foreach (Patient patient in new List<Patient>(zonePatients))
+            {
+                if (patient && InBand(patient.transform.position.x, trailX, leadX))
+                {
+                    patient.Contain();
+                    zonePatients.Remove(patient);
+                }
+            }
+            foreach (PlayerStats player in new List<PlayerStats>(zonePlayers))
+            {
+                if (player && !player.isDead.Value && InBand(player.transform.position.x, trailX, leadX))
+                {
+                    player.Die();
+                }
+            }
+            yield return null;
+        }
+        sweeping = false;
+    }
+
+    private static bool InBand(float x, float trailX, float leadX) => x >= trailX && x <= leadX;
+
+    [ObserversRpc(RunLocally = true)]
+    private void PlaySweepVisualAllClients()
+    {
+        StartCoroutine(SweepVisual());
+    }
+
+    private IEnumerator SweepVisual()
+    {
+        Collider2D zone = GetComponent<Collider2D>();
+        if (!zone) yield break;
+        Bounds b = zone.bounds;
+
+        if (!squareSprite)
+        {
+            Texture2D tex = new Texture2D(1, 1);
+            tex.SetPixel(0, 0, Color.white);
+            tex.Apply();
+            squareSprite = Sprite.Create(tex, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f), 1f);
+        }
+
+        GameObject shadow = new GameObject("CleaningSweep");
+        SpriteRenderer sr = shadow.AddComponent<SpriteRenderer>();
+        sr.sprite = squareSprite;
+        sr.color = sweepColor;
+        sr.sortingOrder = sweepSortingOrder;
+
+        float t = 0f;
+        while (t < sweepDuration)
+        {
+            t += Time.deltaTime;
+            GetBandEdges(Mathf.Clamp01(t / sweepDuration), b, out float trailX, out float leadX);
+            shadow.transform.position = new Vector3((trailX + leadX) * 0.5f, b.center.y, 0f);
+            shadow.transform.localScale = new Vector3(Mathf.Max(leadX - trailX, 0.001f), b.size.y, 1f);
+            yield return null;
+        }
+        Destroy(shadow);
+    }
+
+    // ─────────────────────── Zone tracking ───────────────────────
 
     //[Server]
     private void OnTriggerEnter2D(Collider2D other) {
@@ -96,13 +180,15 @@ public class CleaningSection : NetworkBehaviour
         {
             return;
         }
-        if (other.gameObject.GetComponent<Patient>())
+        Patient patient = other.gameObject.GetComponent<Patient>();
+        if (patient && !zonePatients.Contains(patient))
         {
-            zonePatients.Add(other.gameObject.GetComponent<Patient>());
+            zonePatients.Add(patient);
         }
-        if (other.gameObject.GetComponent<PlayerStats>())
+        PlayerStats player = other.gameObject.GetComponent<PlayerStats>();
+        if (player && !zonePlayers.Contains(player))
         {
-            zonePlayers.Add(other.gameObject.GetComponent<PlayerStats>());
+            zonePlayers.Add(player);
         }
     }
 
@@ -112,22 +198,15 @@ public class CleaningSection : NetworkBehaviour
         {
             return;
         }
-        if (other.gameObject.GetComponent<Patient>())
+        Patient patient = other.gameObject.GetComponent<Patient>();
+        if (patient)
         {
-            if (zonePatients.Contains(other.gameObject.GetComponent<Patient>()))
-            {
-                zonePatients.Remove(other.gameObject.GetComponent<Patient>());
-            }
-            
+            zonePatients.Remove(patient);
         }
-
-        if (other.gameObject.GetComponent<PlayerStats>())
+        PlayerStats player = other.gameObject.GetComponent<PlayerStats>();
+        if (player)
         {
-            if (zonePlayers.Contains(other.gameObject.GetComponent<PlayerStats>()))
-            {
-                zonePlayers.Remove(other.gameObject.GetComponent<PlayerStats>());
-            }
-            
+            zonePlayers.Remove(player);
         }
     }
 }
