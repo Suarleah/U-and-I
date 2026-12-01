@@ -806,9 +806,9 @@ MonoBehaviour:
   attackCD: 1
   aggroLength: 1
   observeSettings:
-    spotlightSize: 1
+    spotlightSize: 2
     spotlightFollowSpeed: 6
-    patientSpeed: 120
+    patientSpeed: 100
     wanderInterval: {x: 2, y: 4}
     parTime: 12
     secondsPerRollLost: 4
