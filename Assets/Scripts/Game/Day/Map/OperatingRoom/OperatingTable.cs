@@ -172,6 +172,7 @@ public class OperatingTable : Interactable
         // ChangeState(...) isn't immediately overwritten by EndOperation.
         patient.EndOperation();
         patient.ResolveInteraction(interactionName, roll, p);
+        PatientManager.Instance.RevealNextNote(patient.patientSO); // each completed operation unlocks one more note
     }
 
     [ServerRpc(RequireOwnership = false)]

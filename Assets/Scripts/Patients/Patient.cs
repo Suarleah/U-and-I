@@ -135,11 +135,6 @@ public class Patient : NetworkBehaviour
         ChangeState(Contained);
         DefineInteractions();
 
-        if (patientSO) // null for patients spawned mid-day through SpawnPatientAt
-        {
-            AddNotebookInfo(patientSO.log1);
-            AddNotebookInfo(patientSO.log2);
-        }
     }
 
     public virtual void Awake()
@@ -274,15 +269,6 @@ public class Patient : NetworkBehaviour
     public virtual void changePatience(float amt)
     {
         patience.Value += amt;
-    }
-
-    [ObserversRpc]
-    public void AddNotebookInfo(string info)
-    {
-        if (PlayerMovement.LocalInstance != null)
-        {
-            PlayerMovement.LocalInstance.myNotebook.AddInfoToPatient(patientSO, info);
-        }
     }
 
     // ─────────────────────── Interactions ───────────────────────

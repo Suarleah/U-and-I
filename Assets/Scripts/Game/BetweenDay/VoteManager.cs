@@ -35,6 +35,9 @@ public class VoteManager : NetworkBehaviour
     public int spinCycles = 3; // how many full laps around all patients to do before landing on the winner
     public float spinInterval = 1f; // how long to wait between each pulse during the spin
 
+    // Chosen by the server only, as indexes into PatientManager.allPatients, then synced to everyone.
+    private readonly SyncList<int> choiceIds = new SyncList<int>();
+
     [Header("Shop Screen")]
     private ShopManager shopManager;
     public Transform[] spawnPoints;
@@ -50,17 +53,54 @@ public class VoteManager : NetworkBehaviour
         patientManager = PatientManager.Instance;
         shopManager = ShopManager.Instance;
 
-        List<PatientSO> ethanPoop = patientManager.getRandomUnusedPatients(patientChoices.Length);
-        for (int i = ethanPoop.Count - 1; i >= 0; i--)
+
+
+    }
+
+    public override void OnStartServer()
+    {
+        base.OnStartServer();
+        List<PatientSO> picks = PatientManager.Instance.getRandomUnusedPatients(patientChoices.Length);
+        foreach (PatientSO p in picks)
         {
-            Voter v = patientChoices[i].GetComponent<Voter>();
-            v.me = ethanPoop[i];
-            
-            patientChoices[i].GetComponent<Image>().sprite = ethanPoop[i].myPhoto;
-            v.infoText.text = ethanPoop[i].desc;
+            choiceIds.Add(PatientManager.Instance.allPatients.IndexOf(p));
         }
+    }
 
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        choiceIds.OnChange += OnChoicesChanged;
+        ApplyChoices();
+    }
 
+    public override void OnStopClient()
+    {
+        base.OnStopClient();
+        choiceIds.OnChange -= OnChoicesChanged;
+    }
+
+    private void OnChoicesChanged(SyncListOperation op, int index, int oldItem, int newItem, bool asServer)
+    {
+        ApplyChoices();
+    }
+
+    // Builds the vote buttons from the server's picks, so every player sees the same patients.
+    private void ApplyChoices()
+    {
+        PatientManager pm = PatientManager.Instance;
+        for (int i = 0; i < patientChoices.Length; i++)
+        {
+            bool has = i < choiceIds.Count;
+            patientChoices[i].SetActive(has); // hide extra slots if the pool ran low
+            if (!has) continue;
+
+            PatientSO patient = pm.allPatients[choiceIds[i]];
+            Voter v = patientChoices[i].GetComponent<Voter>();
+            v.me = patient;
+            patientChoices[i].GetComponent<Image>().sprite = patient.myPhoto;
+            v.textDesc.GetComponentInChildren<TextMeshProUGUI>().text = patient.desc;
+        }
     }
 
     [Server]

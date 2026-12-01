@@ -13,7 +13,6 @@ public class PatientSO : ScriptableObject
     public Sprite myPhoto; // Image of the patient that shows up when voting
 
 
-    int observationLevel; //at higher observation levels, players will be able to read more info about how to manage them
 
     //these are the logs that they will unlock. We'll probably implement them in another way, but these are here temporarily.
     public string log1;
@@ -21,6 +20,22 @@ public class PatientSO : ScriptableObject
     public string log3;
     public string log4;
     public string log5;
+
+    public int LogCount => 5;
+
+    // n is 0-based: 0 = log1, 4 = log5
+    public string GetLog(int n)
+    {
+        switch (n)
+        {
+            case 0: return log1;
+            case 1: return log2;
+            case 2: return log3;
+            case 3: return log4;
+            case 4: return log5;
+        }
+        return null;
+    }
 
 
 

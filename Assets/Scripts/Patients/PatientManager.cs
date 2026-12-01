@@ -20,6 +20,9 @@ public class PatientManager : NetworkBehaviour
 
     public List<Patient> localSpawnedPatients = new List<Patient>(); //just for testing purposes
 
+    // Server only: how many notes have been unlocked for each patient. Persists across days.
+    private readonly Dictionary<PatientSO, int> notesRevealed = new Dictionary<PatientSO, int>();
+
 
     private void Awake()
     {
@@ -102,6 +105,7 @@ public class PatientManager : NetworkBehaviour
         {
             return ret;//hopefully will never happen, but if there arent 0 unusedpatients left in the pool they will just have no option (automatically proceed)
         }
+        availPatients.Clear(); // otherwise leftovers from earlier days can repeat or offer owned patients
         availPatients.AddRange(unusedPatients);
 
 
@@ -123,9 +127,29 @@ public class PatientManager : NetworkBehaviour
         unusedPatients.Remove(patient);
 
         int idx = allPatients.IndexOf(patient);
-        RpcAddNotebookPage(idx);
-        RpcAddNotebookInfo(idx, patient.log1);
-        RpcAddNotebookInfo(idx, patient.log2);
+        RpcAddNotebookPage(idx); // page starts with no notes; operations unlock them (see RevealNextNote)
+    }
+
+    // Call after a completed operation. Unlocks the next note for this patient, if any are left.
+    [Server]
+    public void RevealNextNote(PatientSO patient)
+    {
+        if (!patient) return; // patients spawned mid-day have no SO
+
+        notesRevealed.TryGetValue(patient, out int count);
+        // skip empty logs so an unwritten log3 doesn't eat an operation
+        while (count < patient.LogCount && string.IsNullOrWhiteSpace(patient.GetLog(count)))
+        {
+            count++;
+        }
+        if (count >= patient.LogCount)
+        {
+            notesRevealed[patient] = count;
+            return; // everything is already known
+        }
+
+        RpcAddNotebookInfo(allPatients.IndexOf(patient), patient.GetLog(count));
+        notesRevealed[patient] = count + 1;
     }
 
     [ObserversRpc]
