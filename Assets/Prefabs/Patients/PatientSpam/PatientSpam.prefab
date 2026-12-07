@@ -787,11 +787,10 @@ MonoBehaviour:
   roomBounds: {fileID: 0}
   floor: 0
   maxPatience: 60
-  maxPatienceRange: {x: 50, y: 80}
-  startingPatienceFraction: {x: 0.8, y: 1}
   patienceDecay: 1
   followingDrainDivisor: 10
   escapeTime: 60
+  drainDelay: 0
   warningThresholds:
   - 0.5
   - 0.25
@@ -800,6 +799,7 @@ MonoBehaviour:
   - '*1 new notification*'
   - '*99+ notifications*'
   - '*CLICK HERE*'
+  calmLine: '*0 notifications*'
   maxHealth: 100
   speed: 3.5
   followingSpeed: 7

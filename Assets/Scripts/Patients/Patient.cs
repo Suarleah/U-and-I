@@ -39,6 +39,7 @@ public class Patient : NetworkBehaviour
     [Header("Patience Warnings")]
     public float[] warningThresholds = { 0.5f, 0.25f, 0.1f };                              // fractions of max patience, highest first
     public string[] warningLines = { "*taps foot*", "*grinding teeth*", "*about to snap*" }; // one per threshold
+    public string calmLine = "*seems calm*"; // patient menu text while patience is above every threshold
     private int warningLevel; // how many thresholds patience is currently under
 
     [Header("Health")]
@@ -368,16 +369,29 @@ public class Patient : NetworkBehaviour
             return;
         }
 
-        float fraction = maxPatience > 0f ? patience.Value / maxPatience : 1f;
-        int level = 0;
-        while (level < warningThresholds.Length && fraction <= warningThresholds[level]) level++;
-
+        int level = PatienceLevel();
         if (level > warningLevel)
         {
             string line = GetPatienceWarning(level - 1);
             if (!string.IsNullOrEmpty(line)) interactable.SpawnFeedback(line);
         }
         warningLevel = level;
+    }
+
+    // How many warning thresholds patience is under: 0 = calm, warningThresholds.Length = about to escape
+    public int PatienceLevel()
+    {
+        float fraction = maxPatience > 0f ? patience.Value / maxPatience : 1f;
+        int level = 0;
+        while (level < warningThresholds.Length && fraction <= warningThresholds[level]) level++;
+        return level;
+    }
+
+    // Vague description of this patient's patience for the patient menu (players never see the number). Works on clients.
+    public string GetMoodText()
+    {
+        int level = PatienceLevel();
+        return level == 0 ? calmLine : GetPatienceWarning(level - 1);
     }
 
     // Line shown when patience first drops under warningThresholds[level]. Override for lines that depend on state.

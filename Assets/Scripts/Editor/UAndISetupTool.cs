@@ -69,9 +69,10 @@ public static class UAndISetupTool
             Debug.LogError($"[U and I setup] No canvas named '{PatientCanvasName}...' in the open scene. Open PT-Game first.");
             return;
         }
-        if (canvas.GetComponent<PatientInfoPanel>())
+        PatientInfoPanel existing = canvas.GetComponent<PatientInfoPanel>();
+        if (existing)
         {
-            Debug.LogWarning("[U and I setup] Patient info panel already exists, skipping.");
+            RemovePatienceBar(existing);
             return;
         }
 
@@ -100,20 +101,9 @@ public static class UAndISetupTool
         TextMeshProUGUI nameText = Text("Name", panel.transform, "Patient", 30f, TextAlignmentOptions.Left, FontStyles.Bold);
         Height(nameText.gameObject, 38f);
 
-        // patience bar with the text on top of it
-        GameObject barBG = UI("PatienceBar", panel.transform, typeof(Image));
-        SetImage(barBG, new Color(0.2f, 0.2f, 0.22f, 1f), sliced: true);
-        Height(barBG, 32f);
-        GameObject fill = UI("PatienceFill", barBG.transform, typeof(Image));
-        Stretch(fill, 3f);
-        Image fillImage = SetImage(fill, Color.green, sliced: false);
-        fillImage.type = Image.Type.Filled;
-        fillImage.fillMethod = Image.FillMethod.Horizontal;
-        fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
-        fillImage.fillAmount = 1f;
-        TextMeshProUGUI patienceText = Text("PatienceText", barBG.transform, "Patience 60 / 60", 20f, TextAlignmentOptions.Center, FontStyles.Bold);
-        Stretch(patienceText.gameObject, 0f);
-        patienceText.color = Color.black;
+        // patience is flavor text only, no numbers or bar
+        TextMeshProUGUI moodText = Text("Mood", panel.transform, "*seems calm*", 24f, TextAlignmentOptions.Left, FontStyles.Italic);
+        Height(moodText.gameObject, 32f);
 
         GameObject researchRow = Row("ResearchRow", panel.transform);
         TextMeshProUGUI researchText = Text("ResearchText", researchRow.transform, "Research 0 / 5", 24f, TextAlignmentOptions.Left);
@@ -128,9 +118,7 @@ public static class UAndISetupTool
         PatientInfoPanel info = Undo.AddComponent<PatientInfoPanel>(canvas.gameObject);
         info.canvas = canvas;
         info.nameText = nameText;
-        info.patienceFill = fillImage;
-        info.patienceText = patienceText;
-        info.patienceColors = PatienceGradient();
+        info.moodText = moodText;
         info.researchText = researchText;
         info.notebookButton = notebookButton;
         info.followStatusText = followStatus;
@@ -140,6 +128,31 @@ public static class UAndISetupTool
 
         MarkSceneDirty();
         Debug.Log("[U and I setup] Built patient info panel. The old menu objects are hidden, not deleted, in case you want their art.");
+    }
+
+    // A panel built by the first version of this tool had a patience bar with numbers. Turn it into plain mood text.
+    static void RemovePatienceBar(PatientInfoPanel info)
+    {
+        foreach (Transform t in info.GetComponentsInChildren<Transform>(true))
+        {
+            if (t && t.name == "PatienceFill") Undo.DestroyObjectImmediate(t.gameObject);
+        }
+        foreach (Transform t in info.GetComponentsInChildren<Transform>(true))
+        {
+            Image barImage = t && t.name == "PatienceBar" ? t.GetComponent<Image>() : null;
+            if (barImage) Undo.DestroyObjectImmediate(barImage);
+        }
+        if (info.moodText)
+        {
+            Undo.RecordObject(info.moodText, "Patience to mood text");
+            info.moodText.color = Color.white;
+            info.moodText.fontSize = 24f;
+            info.moodText.fontStyle = FontStyles.Italic;
+            info.moodText.alignment = TextAlignmentOptions.Left;
+            info.moodText.text = "*seems calm*";
+        }
+        MarkSceneDirty();
+        Debug.Log("[U and I setup] Patient info panel already existed: removed the patience bar, patience now shows as mood text only.");
     }
 
     // ─────────────────────── 3. Results screen ───────────────────────
@@ -219,21 +232,21 @@ public static class UAndISetupTool
 
     // ─────────────────────── 4. Patience values on prefabs ───────────────────────
 
-    [MenuItem(Menu + "4. Apply patience warning lines to patient prefabs", false, 23)]
+    [MenuItem(Menu + "4. Apply patience mood lines to patient prefabs", false, 23)]
     static void ApplyPatienceValues()
     {
-        SetPatience("Assets/Prefabs/Patients/PatientZero/PatientZero.prefab",
+        SetPatience("Assets/Prefabs/Patients/PatientZero/PatientZero.prefab", "*sitting quietly*",
             "*taps foot*", "*pacing*", "*about to snap*");
-        SetPatience("Assets/Prefabs/Patients/PatientBoo/PatientBoo.prefab",
+        SetPatience("Assets/Prefabs/Patients/PatientBoo/PatientBoo.prefab", "*perfectly still*",
             "*shivering*", "*peeking under the blindfold*", "*blindfold slipping*");
-        SetPatience("Assets/Prefabs/Patients/PatientShy/PatientShy.prefab",
+        SetPatience("Assets/Prefabs/Patients/PatientShy/PatientShy.prefab", "*keeping to itself*",
             "*shuffles away*", "*too many people*", "*hiding its face*");
-        SetPatience("Assets/Prefabs/Patients/PatientSpam/PatientSpam.prefab",
+        SetPatience("Assets/Prefabs/Patients/PatientSpam/PatientSpam.prefab", "*0 notifications*",
             "*1 new notification*", "*99+ notifications*", "*CLICK HERE*");
         AssetDatabase.SaveAssets();
     }
 
-    static void SetPatience(string path, params string[] lines)
+    static void SetPatience(string path, string calmLine, params string[] lines)
     {
         GameObject root = PrefabUtility.LoadPrefabContents(path);
         if (!root)
@@ -246,6 +259,7 @@ public static class UAndISetupTool
         {
             patient.warningThresholds = new[] { 0.5f, 0.25f, 0.1f };
             patient.warningLines = lines;
+            patient.calmLine = calmLine;
             PrefabUtility.SaveAsPrefabAsset(root, path);
             Debug.Log($"[U and I setup] {patient.GetType().Name}: patience warning lines set.");
         }
@@ -362,20 +376,6 @@ public static class UAndISetupTool
         LayoutElement le = go.GetComponent<LayoutElement>();
         if (!le) le = go.AddComponent<LayoutElement>(); // not ??, Unity's fake null in the editor breaks it
         le.flexibleWidth = 1f;
-    }
-
-    static Gradient PatienceGradient()
-    {
-        Gradient g = new Gradient();
-        g.SetKeys(
-            new[]
-            {
-                new GradientColorKey(new Color(0.9f, 0.2f, 0.2f), 0f),
-                new GradientColorKey(new Color(0.95f, 0.8f, 0.2f), 0.5f),
-                new GradientColorKey(new Color(0.3f, 0.85f, 0.35f), 1f),
-            },
-            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
-        return g;
     }
 
     static void MarkSceneDirty()

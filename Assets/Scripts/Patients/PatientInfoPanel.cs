@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 // Bottom-left panel shown while you're next to a patient. Everything it shows comes from synced values,
@@ -12,9 +13,8 @@ public class PatientInfoPanel : MonoBehaviour
     public TextMeshProUGUI nameText;
 
     [Header("Patience")]
-    public Image patienceFill;          // Image Type: Filled, Horizontal
-    public TextMeshProUGUI patienceText;
-    public Gradient patienceColors;     // left = empty (red), right = full (green)
+    [FormerlySerializedAs("patienceText")]
+    public TextMeshProUGUI moodText;    // vague flavor text only. players never see the number
 
     [Header("Research")]
     public TextMeshProUGUI researchText;
@@ -60,12 +60,8 @@ public class PatientInfoPanel : MonoBehaviour
 
         if (nameText) nameText.text = so ? so.namee : p.name;
 
-        // patience
-        float max = Mathf.Max(1f, p.maxPatience);
-        float fraction = Mathf.Clamp01(p.patience.Value / max);
-        patienceFill.fillAmount = fraction;
-        patienceFill.color = patienceColors.Evaluate(fraction);
-        patienceText.text = $"Patience {Mathf.CeilToInt(p.patience.Value)} / {Mathf.RoundToInt(max)}";
+        // patience, as flavor text only
+        moodText.text = p.GetMoodText();
 
         // research
         int level = so && PatientManager.Instance ? PatientManager.Instance.GetResearchLevel(so) : 0;

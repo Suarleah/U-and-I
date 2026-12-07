@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FishNet.Connection;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
@@ -175,6 +176,9 @@ public class OperatingTable : Interactable
         }
 
         PlayerStats stats = p ? p.GetComponent<PlayerStats>() : null;
+        InventoryManager inv = p ? p.GetComponentInChildren<InventoryManager>() : null;
+        Dictionary<ItemSO, int> invBefore = CountInventory(inv);
+        HashSet<ItemInteractable> floorBefore = new HashSet<ItemInteractable>(FindObjectsByType<ItemInteractable>(FindObjectsSortMode.None));
         PatientSO so = patient.patientSO;
         float creditsBefore = GameManager.Instance.credits.Value;
         float patienceBefore = patient.patience.Value;
@@ -187,10 +191,37 @@ public class OperatingTable : Interactable
         patient.ResolveInteraction(interactionName, roll, p);
         PatientManager.Instance.RevealNextNote(so); // each completed operation unlocks one more note
 
+        // items: compare the inventory before and after, and look for new items on the floor
+        Dictionary<ItemSO, int> dropped = new Dictionary<ItemSO, int>();
+        foreach (ItemInteractable item in FindObjectsByType<ItemInteractable>(FindObjectsSortMode.None))
+        {
+            if (!floorBefore.Contains(item) && item.itemSO) Add(dropped, item.itemSO, 1);
+        }
+        Dictionary<ItemSO, int> gained = new Dictionary<ItemSO, int>();
+        Dictionary<ItemSO, int> lost = new Dictionary<ItemSO, int>();
+        Dictionary<ItemSO, int> invAfter = CountInventory(inv);
+        HashSet<ItemSO> allItems = new HashSet<ItemSO>(invBefore.Keys);
+        allItems.UnionWith(invAfter.Keys);
+        foreach (ItemSO item in allItems)
+        {
+            invBefore.TryGetValue(item, out int before);
+            invAfter.TryGetValue(item, out int after);
+            if (after > before) Add(gained, item, after - before);
+            else if (after < before)
+            {
+                dropped.TryGetValue(item, out int onFloor);
+                int reallyLost = before - after - onFloor; // ones that fell on the floor are listed as dropped instead
+                if (reallyLost > 0) Add(lost, item, reallyLost);
+            }
+        }
+
         ShowResultTarget(caller, new OperationResult
         {
+            itemsGained = ItemList(gained),
+            itemsLost = ItemList(lost),
+            itemsDropped = ItemList(dropped),
             credits = Mathf.RoundToInt(GameManager.Instance.credits.Value - creditsBefore),
-            patience = patient.patience.Value - patienceBefore,
+            patienceChange = patient.maxPatience > 0f ? (patient.patience.Value - patienceBefore) / patient.maxPatience : 0f,
             health = stats ? stats.health.Value - healthBefore : 0,
             escaped = patient.IsEscaped,
             noteUnlocked = so && PatientManager.Instance.GetResearchLevel(so) > notesBefore,
@@ -214,6 +245,35 @@ public class OperatingTable : Interactable
     }
 
     // ─────────────────────── Helpers ───────────────────────
+
+    private static Dictionary<ItemSO, int> CountInventory(InventoryManager inv)
+    {
+        Dictionary<ItemSO, int> counts = new Dictionary<ItemSO, int>();
+        if (!inv) return counts;
+        foreach (ItemInstance slot in inv.items)
+        {
+            if (slot != null && slot.definition) Add(counts, slot.definition, slot.count);
+        }
+        return counts;
+    }
+
+    private static void Add(Dictionary<ItemSO, int> counts, ItemSO item, int amount)
+    {
+        counts.TryGetValue(item, out int n);
+        counts[item] = n + amount;
+    }
+
+    // "Bandage x2", "Map"
+    private static string[] ItemList(Dictionary<ItemSO, int> counts)
+    {
+        List<string> lines = new List<string>();
+        foreach (KeyValuePair<ItemSO, int> kv in counts)
+        {
+            string itemName = kv.Key.name.Replace("ItemSO", "").Trim(); // BandageItemSO -> Bandage
+            lines.Add(kv.Value > 1 ? $"{itemName} x{kv.Value}" : itemName);
+        }
+        return lines.ToArray();
+    }
 
     private MinigameBase GetMinigame(Operation op)
     {

@@ -787,11 +787,10 @@ MonoBehaviour:
   roomBounds: {fileID: 0}
   floor: 0
   maxPatience: 50
-  maxPatienceRange: {x: 40, y: 60}
-  startingPatienceFraction: {x: 0.8, y: 1}
   patienceDecay: 1.5
   followingDrainDivisor: 10
   escapeTime: 60
+  drainDelay: 0
   warningThresholds:
   - 0.5
   - 0.25
@@ -800,6 +799,7 @@ MonoBehaviour:
   - '*shuffles away*'
   - '*too many people*'
   - '*hiding its face*'
+  calmLine: '*keeping to itself*'
   maxHealth: 100
   speed: 5
   followingSpeed: 7
