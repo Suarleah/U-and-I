@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using TMPro;
 using TMPro;
 using FishNet.Transporting;
-using UnityEditor.MemoryProfiler;
+//using UnityEditor.MemoryProfiler;
 using FishNet.Object.Synchronizing;
 using FishNet.CodeAnalysis.Annotations;
 using System;

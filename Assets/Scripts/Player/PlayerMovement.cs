@@ -29,7 +29,8 @@ public class PlayerMovement : NetworkBehaviour
 
     public bool canMove; //added this since in some situations we might not want to allow player to move
 
-    public Patient followingPatient;
+    // The patient following this player, read from the patients' synced follower so it's right on every client
+    public Patient followingPatient => Patient.FindFollowing(NetworkObject);
 
     public GameObject networkTrigger; //so players can access a collision trigger event on server, rn being used for enemy line of sight
     public static PlayerMovement LocalInstance;
@@ -145,18 +146,6 @@ public class PlayerMovement : NetworkBehaviour
         if (!IsOwner) return;
         gameObject.layer = LayerMask.NameToLayer("Ghost");
         //gameObject.GetComponentInChildren<BoxCollider2D>().gameObject.layer = LayerMask.NameToLayer("Ghost");
-    }
-
-    public void releaseFollower() //releases current following patient
-    {
-        if (followingPatient)
-        {
-            followingPatient.GetComponent<PatientInteractable>().GiveFeedback("Stopped Following!");
-            followingPatient.GetComponent<PatientInteractable>().interacting = false;
-        }
-        
-        followingPatient = null;
-        
     }
 
     private void Animate()

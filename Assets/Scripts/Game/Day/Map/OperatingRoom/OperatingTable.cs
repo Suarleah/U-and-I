@@ -1,3 +1,4 @@
+using FishNet.Connection;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
 using TMPro;
@@ -107,11 +108,15 @@ public class OperatingTable : Interactable
     // Called by the minigame (through MinigameBase.Finish) with a roll from 1 to 6.
     private void OnMinigameFinished(int roll)
     {
-        SubmitOperationResult(operatingPatient, operatingInteraction, roll, player);
-        GiveFeedback("Rolled a " + roll);
+        Patient patient = operatingPatient; // Close() clears these
+        string interaction = operatingInteraction;
 
         activeMinigame = null; // cleared before Close() so Close doesn't treat this as a cancel
         Close();
+
+        if (OperationResultsScreen.Instance) OperationResultsScreen.Instance.Open(patient, interaction, roll);
+        SubmitOperationResult(patient, interaction, roll, player);
+        GiveFeedback("Rolled a " + roll);
     }
 
     public override void Close()
@@ -158,21 +163,44 @@ public class OperatingTable : Interactable
     }
 
     [ServerRpc(RequireOwnership = false)]
-    private void SubmitOperationResult(Patient patient, string interactionName, int roll, GameObject p)
+    private void SubmitOperationResult(Patient patient, string interactionName, int roll, GameObject p, NetworkConnection caller = null)
     {
         inUse.Value = false;
         StartCoroutine(goOnCooldown(cooldown));
 
         if (!patient || !patient.IsBeingOperated)
         {
+            ShowResultTarget(caller, new OperationResult { interrupted = true });
             return;
         }
+
+        PlayerStats stats = p ? p.GetComponent<PlayerStats>() : null;
+        PatientSO so = patient.patientSO;
+        float creditsBefore = GameManager.Instance.credits.Value;
+        float patienceBefore = patient.patience.Value;
+        int healthBefore = stats ? stats.health.Value : 0;
+        int notesBefore = so ? PatientManager.Instance.GetResearchLevel(so) : 0;
 
         // End the operation BEFORE resolving, so an outcome that calls Escape() or
         // ChangeState(...) isn't immediately overwritten by EndOperation.
         patient.EndOperation();
         patient.ResolveInteraction(interactionName, roll, p);
-        PatientManager.Instance.RevealNextNote(patient.patientSO); // each completed operation unlocks one more note
+        PatientManager.Instance.RevealNextNote(so); // each completed operation unlocks one more note
+
+        ShowResultTarget(caller, new OperationResult
+        {
+            credits = Mathf.RoundToInt(GameManager.Instance.credits.Value - creditsBefore),
+            patience = patient.patience.Value - patienceBefore,
+            health = stats ? stats.health.Value - healthBefore : 0,
+            escaped = patient.IsEscaped,
+            noteUnlocked = so && PatientManager.Instance.GetResearchLevel(so) > notesBefore,
+        });
+    }
+
+    [TargetRpc]
+    private void ShowResultTarget(NetworkConnection conn, OperationResult result)
+    {
+        if (OperationResultsScreen.Instance) OperationResultsScreen.Instance.SetResult(result);
     }
 
     [ServerRpc(RequireOwnership = false)]

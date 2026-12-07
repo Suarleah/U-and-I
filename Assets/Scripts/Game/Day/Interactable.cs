@@ -77,6 +77,7 @@ public class Interactable : NetworkBehaviour
 
     public virtual void released(InputAction.CallbackContext c)
     {
+        if (UIManager.Instance.modalOpen) return; // e.g. the operation results screen is up
         if (closest && !UIManager.Instance.currentInteraction) // cant overlap the patient overlays
         {
             //Debug.Log("closest = " + closest + "\n entity id: " + gameObject.GetEntityId());
@@ -164,7 +165,15 @@ public class Interactable : NetworkBehaviour
     }
 
     [ServerRpc(RequireOwnership = false)]
-    public virtual void GiveFeedback(string feedback){
+    public virtual void GiveFeedback(string feedback)
+    {
+        SpawnFeedback(feedback);
+    }
+
+    // Server-side version, for code that's already running on the server (patients, other server RPCs)
+    [Server]
+    public void SpawnFeedback(string feedback)
+    {
         GameObject go = Instantiate(feedbackText);
         go.transform.position = transform.position;
         go.GetComponentInChildren<TextMeshProUGUI>().text = feedback;

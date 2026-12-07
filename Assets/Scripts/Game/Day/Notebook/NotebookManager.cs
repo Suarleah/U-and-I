@@ -77,6 +77,20 @@ public class NotebookManager : MonoBehaviour
         homePage.SetActive(true); // won't show up until myCanvas = true
     }
 
+    // Opens the notebook straight to this patient's page
+    public void OpenPageFor(PatientSO patient)
+    {
+        OpenBook();
+        for (int i = 0; i < pages.Count; i++)
+        {
+            if (pages[i].GetComponent<NotebookPage>().patientSO == patient)
+            {
+                OpenSpecificPage(i);
+                return;
+            }
+        }
+    }
+
     public bool isBookOpen()
     {
         return myCanvas.enabled;

@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Playtest/PT-Lobby.unity
+    guid: 61edaf1082cb6a64b890caf4f7d704c6
+  - enabled: 1
     path: Assets/Scenes/Lobby.unity
     guid: 5d5e310b58ef1a84abcd9a02ccd3c5e1
   - enabled: 1
@@ -23,9 +26,6 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Playtest/PT-Game.unity
     guid: 69137da375d9bcb49bcffd58b06c1aad
-  - enabled: 1
-    path: Assets/Scenes/Playtest/PT-Lobby.unity
-    guid: 61edaf1082cb6a64b890caf4f7d704c6
   - enabled: 1
     path: Assets/Scenes/Playtest/PT-Lose.unity
     guid: c5e06067ff9dcfb468ef26f5b497e7c4

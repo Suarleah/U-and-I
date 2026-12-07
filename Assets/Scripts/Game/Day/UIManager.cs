@@ -10,7 +10,7 @@ public class UIManager : MonoBehaviour
 
     public static UIManager Instance;
 
-    public Canvas PatientInteractionCanvas;
+    public bool modalOpen; // true while a screen that blocks interacting is up (operation results)
     public Canvas OperatingRoomCanvas;
     public Canvas MinimapCanvas;
     public Interactable bottomLeftCornerInteraction; // some interaction UIs (patient canvas, operatingroomswitcher canvas) use the bottom left space, and shouldnt overlap 
@@ -71,80 +71,67 @@ public class UIManager : MonoBehaviour
     //some objects have UI popups when you're near them. This checks nearby objects and displays the UI of the nearest one within a certain range.
     void ProximityUICheck()
     {
+        // everything starts hidden each frame. the closest interactable turns its panel back on below
+        if (OperatingRoomCanvas) OperatingRoomCanvas.enabled = false;
+        bottomLeftCornerInteraction = null;
+        PatientInteractable nearPatient = null;
+
         LayerMask mask;
-        if (player.GetComponent<PlayerStats>().isDead.Value) //some interactables can only be interacted with when alliv  or dead, note clock out can always be interacted with
+        if (player.GetComponent<PlayerStats>().isDead.Value) //some interactables can only be interacted with when alive or dead, note clock out can always be interacted with
         {
             mask = LayerMask.GetMask("DeadInteractable") + LayerMask.GetMask("ClockOut");
-        } else
+        }
+        else
         {
             mask = LayerMask.GetMask("AliveInteractable") + LayerMask.GetMask("ItemInteractable") + LayerMask.GetMask("ClockOut");
         }
 
         Collider2D[] colliders = Physics2D.OverlapCircleAll(player.transform.position, 5f, mask);
-        if (colliders.Length <= 0)
-        {
-            return; 
-        }
-        float mindist = float.MaxValue; 
+        float mindist = float.MaxValue;
         GameObject curobj = null; //current closest interactable object
-        
-        
 
         for (int i = 0; i < colliders.Length; i++) //find closest
         {
-            if (colliders[i].gameObject.GetComponent<Interactable>())
+            Interactable interactable = colliders[i].gameObject.GetComponent<Interactable>();
+            if (!interactable) continue;
+            if (!interactable.enabled)
             {
-                if (!colliders[i].gameObject.GetComponent<Interactable>().enabled) //|| colliders[i].gameObject.GetComponent<Interactable>().onCD.Value)
-                {
-                    colliders[i].gameObject.GetComponent<Interactable>().closest = false;
-                    continue;
-                }
-                if (Vector2.Distance(colliders[i].transform.position, player.transform.position)< mindist)
-                {
-                    if (curobj)
-                    {
-                        curobj.GetComponent<Interactable>().closest = false; //set previous closest to false
-                    }
-                    
-                    curobj = colliders[i].gameObject;
-                    mindist = Vector2.Distance(colliders[i].transform.position, player.transform.position);
-                } else
-                {
-                    // if its within range, but not the closest, set closest to false
-                    colliders[i].gameObject.GetComponent<Interactable>().closest = false;
-                }
-
+                interactable.closest = false;
+                continue;
             }
-            
+
+            float d = Vector2.Distance(colliders[i].transform.position, player.transform.position);
+            if (d < mindist)
+            {
+                if (curobj) curobj.GetComponent<Interactable>().closest = false; //set previous closest to false
+                curobj = colliders[i].gameObject;
+                mindist = d;
+            }
+            else
+            {
+                interactable.closest = false; // in range, but not the closest
+            }
         }
 
-        PatientInteractionCanvas.enabled = false;
-        if (OperatingRoomCanvas)
+        if (curobj)
         {
-            OperatingRoomCanvas.enabled = false;
-        }
-        
-        bottomLeftCornerInteraction = null;
-        
-        if (curobj) //if an interactable is in range and the closest, and the player isnt already interacting with something else
-        {
-            /*if (currentInteraction)
-            {
-                curobj.GetComponent<Interactable>().closest = false;
-            } else
-            {
-                curobj.GetComponent<Interactable>().closest = true;
-            }*/
             curobj.GetComponent<Interactable>().closest = true;
-            if (curobj.GetComponent<PatientInteractable>() && Vector3.Distance(player.transform.position, curobj.transform.position) < 5f){
-                PatientInteractionCanvas.enabled = true;
-                bottomLeftCornerInteraction = curobj.GetComponent<PatientInteractable>();
+            float dist = Vector3.Distance(player.transform.position, curobj.transform.position);
+
+            PatientInteractable patient = curobj.GetComponent<PatientInteractable>();
+            if (patient && dist < 5f)
+            {
+                nearPatient = patient;
+                bottomLeftCornerInteraction = patient;
             }
 
-            if (curobj.GetComponent<OperatingRoomSwitcher>() && Vector3.Distance(player.transform.position, curobj.transform.position) < 5f){
+            if (curobj.GetComponent<OperatingRoomSwitcher>() && dist < 5f)
+            {
                 OperatingRoomCanvas.enabled = true;
                 bottomLeftCornerInteraction = curobj.GetComponent<OperatingRoomSwitcher>();
             }
-        } 
+        }
+
+        if (PatientInfoPanel.Instance) PatientInfoPanel.Instance.Show(nearPatient);
     }
 }

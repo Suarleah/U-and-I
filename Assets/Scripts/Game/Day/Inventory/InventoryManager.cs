@@ -71,6 +71,28 @@ public class InventoryManager : NetworkBehaviour
         for (int i = 0; i < stackCountTexts.Length; i++) UpdateStackCount(i, null);
     }
 
+
+    public override void OnStartClient()
+    {
+        base.OnStartClient();
+        // every player prefab has its own inventory canvas. only show yours
+        // (disable the Canvas component, not the GameObject, because this script lives on the same object)
+        if (inventoryVisual) inventoryVisual.enabled = IsOwner;
+    }
+
+    private void OnDestroy()
+    {
+        // the input asset is shared by every copy of the player, so remove this copy's callbacks when it goes away
+        dropItem.performed -= DropItem;
+        leftClick.performed -= LeftClick;
+        scrollWheel.performed -= ScrollWheel;
+        selectSlotOne.performed -= SelectSlotOne;
+        selectSlotTwo.performed -= SelectSlotTwo;
+        selectSlotThree.performed -= SelectSlotThree;
+        selectSlotFour.performed -= SelectSlotFour;
+        items.OnChange -= OnInventoryChange;
+    }
+
     void Update()
     {
         // cached here because asking the EventSystem from inside an input callback gives a warning with the new Input System
@@ -144,6 +166,7 @@ public class InventoryManager : NetworkBehaviour
 
     public void LeftClick(InputAction.CallbackContext c)
     {
+        if (!IsOwner) return;
         if (pointerOverUI) return; // clicking UI (ads, slots, menus) shouldn't also use the held item
         if (selectedSlot >= items.Count || items[selectedSlot] == null) return;
         UseOnServer(selectedSlot, new UseInfo(FishNet.InstanceFinder.ClientManager.Connection.FirstObject, this, selectedSlot));
@@ -265,7 +288,11 @@ public class InventoryManager : NetworkBehaviour
         // inventory full
     }
 
-    public void DropItem(InputAction.CallbackContext c) => TryDropItem(selectedSlot);
+    public void DropItem(InputAction.CallbackContext c)
+    {
+        if (!IsOwner) return;
+        TryDropItem(selectedSlot);
+    }
 
     [ServerRpc(RequireOwnership = false)]
     public void TryDropItem(int index)
@@ -310,6 +337,7 @@ public class InventoryManager : NetworkBehaviour
 
     public void ScrollWheel(InputAction.CallbackContext c)
     {
+        if (!IsOwner) return;
         foreach (Image i in selectIcons)
         {
             i.enabled = false;
@@ -335,6 +363,7 @@ public class InventoryManager : NetworkBehaviour
 
     public void SelectSlotOne(InputAction.CallbackContext c)
     {
+        if (!IsOwner) return;
         selectedSlot = 0;
         selectedItem = items[0];
         UpdateSelectIcon(0);
@@ -342,6 +371,7 @@ public class InventoryManager : NetworkBehaviour
 
     public void SelectSlotTwo(InputAction.CallbackContext c)
     {
+        if (!IsOwner) return;
         selectedSlot = 1;
         selectedItem = items[1];
         UpdateSelectIcon(1);
@@ -349,6 +379,7 @@ public class InventoryManager : NetworkBehaviour
 
     public void SelectSlotThree(InputAction.CallbackContext c)
     {
+        if (!IsOwner) return;
         selectedSlot = 2;
         selectedItem = items[2];
         UpdateSelectIcon(2);
@@ -356,6 +387,7 @@ public class InventoryManager : NetworkBehaviour
 
     public void SelectSlotFour(InputAction.CallbackContext c)
     {
+        if (!IsOwner) return;
         selectedSlot = 3;
         selectedItem = items[3];
         UpdateSelectIcon(3);

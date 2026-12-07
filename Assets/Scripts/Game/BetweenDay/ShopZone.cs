@@ -1,6 +1,6 @@
 using FishNet.Object;
-using Microsoft.Unity.VisualStudio.Editor;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class ShopZone : MonoBehaviour
 {

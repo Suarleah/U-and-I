@@ -1,102 +1,64 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using FishNet.Object;
-using TMPro;
 
+// Lets a player start or stop having this patient follow them (E key, or the button in PatientInfoPanel).
+// The server decides and syncs it through Patient.follower, so it works the same for host and clients.
 public class PatientInteractable : Interactable
 {
     public Patient self;
-    
 
     public override void Interact()
     {
-        interacting = true;
-        //UIManager.Instance.currentInteraction = this;
-        if (self.followingPlayer == player) //if currently following, unfollow
-        {
-            GiveFeedback("Stopped Following!");
-            player.GetComponent<PlayerMovement>().followingPatient = null;
-            self.followingPlayer = null;
-            interacting = false;
-            Close();
-        } else
-        {
-            GiveFeedback("Started Following!");
-            if (player.GetComponent<PlayerMovement>().followingPatient) //only one follower a a time.
-            {
-                player.GetComponent<PlayerMovement>().releaseFollower();
-            }
-            player.GetComponent<PlayerMovement>().followingPatient = self;
-            self.followingPlayer = player;
-            
-        }
-        
+        ToggleFollow();
     }
 
-    public void Update() 
+    // Also called by PatientInfoPanel's follow button
+    public void ToggleFollow()
+    {
+        RequestToggleFollow(player.GetComponent<PlayerMovement>());
+    }
+
+    [ServerRpc(RequireOwnership = false)]
+    private void RequestToggleFollow(PlayerMovement requester)
+    {
+        if (!requester || Patient.IsDead(requester.gameObject)) return;
+        if (self.IsEscaped || self.IsBeingOperated) return;
+
+        if (self.followingPlayer == requester.gameObject) // already following you, so stop
+        {
+            self.SetFollower(null);
+            SpawnFeedback("Stopped Following!");
+            return;
+        }
+
+        // one follower per player: drop whoever was following you before
+        Patient previous = Patient.FindFollowing(requester.NetworkObject);
+        if (previous) previous.SetFollower(null);
+
+        self.SetFollower(requester); // takes it over if it was following someone else
+        SpawnFeedback("Started Following!");
+    }
+
+    public void Update()
     {
         localOnCD = onCD.Value;
-        if (closest) 
+        if (closest)
         {
-            //Debug.Log("OPEN INTERACTION CANVAS!!");
-            //UIManager.Instance.PatientInteractionCanvas.enabled = true;
             c.gameObject.SetActive(true);
             if (Vector2.Distance(transform.position, player.transform.position) > 5f)
             {
                 closest = false;
             }
-
-        } else
+        }
+        else
         {
-            //UIManager.Instance.PatientInteractionCanvas.enabled = false;
             c.gameObject.SetActive(false);
         }
-
-        /*if (Vector3.Distance(player.transform.position, transform.position) > 10f)
-        {
-            Close();
-        }*/
-    } 
+    }
 
     public override void Close()
     {
         closest = false;
         interacting = false;
-        if (self.followingPlayer)
-        {
-            self.followingPlayer.GetComponent<PlayerMovement>().releaseFollower();
-            self.followingPlayer = null;
-        }
-        
-        //unfollow
-        
-    }
-
-    public void closePatientInfo()
-    {
-        if (UIManager.Instance.currentInteraction == this)
-        {
-            UIManager.Instance.PatientInteractionCanvas.enabled = false;
-        }
-    }
-    
-       public override void UIButtonPressed(PatientInteractionInfo info)
-    {
-        PatientButtonExecute(info, player);
-        Close();
-    }
-
-    [ServerRpc(RequireOwnership = false)]
-    public void PatientButtonExecute(PatientInteractionInfo info, GameObject p)
-    {
-        if (onCD.Value)
-        {
-            GiveFeedback("On Cooldown!");
-            return;
-        }
-        GiveFeedback("Rolled a " + info.rollValue);
-        StartCoroutine(goOnCooldown(cooldown));
-
-        self.ResolveInteraction(info.interactionName, info.rollValue, p);
     }
 }

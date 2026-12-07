@@ -20,8 +20,8 @@ public class PatientManager : NetworkBehaviour
 
     public List<Patient> localSpawnedPatients = new List<Patient>(); //just for testing purposes
 
-    // Server only: how many notes have been unlocked for each patient. Persists across days.
-    private readonly Dictionary<PatientSO, int> notesRevealed = new Dictionary<PatientSO, int>();
+    // How many notes have been unlocked per patient, keyed by index in allPatients. Synced for the patient menu. Persists across days.
+    public readonly SyncDictionary<int, int> notesRevealed = new SyncDictionary<int, int>();
 
 
     private void Awake()
@@ -136,7 +136,8 @@ public class PatientManager : NetworkBehaviour
     {
         if (!patient) return; // patients spawned mid-day have no SO
 
-        notesRevealed.TryGetValue(patient, out int count);
+        int idx = allPatients.IndexOf(patient);
+        notesRevealed.TryGetValue(idx, out int count);
         // skip empty logs so an unwritten log3 doesn't eat an operation
         while (count < patient.LogCount && string.IsNullOrWhiteSpace(patient.GetLog(count)))
         {
@@ -144,12 +145,37 @@ public class PatientManager : NetworkBehaviour
         }
         if (count >= patient.LogCount)
         {
-            notesRevealed[patient] = count;
+            notesRevealed[idx] = count;
             return; // everything is already known
         }
 
-        RpcAddNotebookInfo(allPatients.IndexOf(patient), patient.GetLog(count));
-        notesRevealed[patient] = count + 1;
+        RpcAddNotebookInfo(idx, patient.GetLog(count));
+        notesRevealed[idx] = count + 1;
+    }
+
+    // Notes unlocked for this patient (empty logs don't count). Works on clients.
+    public int GetResearchLevel(PatientSO patient)
+    {
+        int idx = allPatients.IndexOf(patient);
+        if (idx < 0 || !notesRevealed.TryGetValue(idx, out int count)) return 0;
+
+        int level = 0;
+        for (int i = 0; i < count && i < patient.LogCount; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(patient.GetLog(i))) level++;
+        }
+        return level;
+    }
+
+    // Notes that exist for this patient
+    public static int GetResearchMax(PatientSO patient)
+    {
+        int max = 0;
+        for (int i = 0; i < patient.LogCount; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(patient.GetLog(i))) max++;
+        }
+        return max;
     }
 
     [ObserversRpc]
@@ -204,13 +230,32 @@ public class PatientManager : NetworkBehaviour
     [Server]
     public void SpawnPatient(int index)
     {
+        // walk the floors in order, using however many rooms each one has
+        int slot = index;
+        FloorManager floor = null;
+        foreach (FloorManager f in MapManager.Instance.floors)
+        {
+            if (slot < f.patientSpawns.Count)
+            {
+                floor = f;
+                break;
+            }
+            slot -= f.patientSpawns.Count;
+        }
+        if (!floor)
+        {
+            Debug.LogError($"No room for patient {index} ({currentPatients[index].namee}). Add a room to a FloorManager.");
+            return;
+        }
+
         GameObject go = Instantiate(currentPatients[index].prefab);
-        //set spawn and roombounds here, when I create the mapmanager
-        go.GetComponent<Patient>().spawn = MapManager.Instance.floors[index / MapManager.patientsperfloor].patientSpawns[index % MapManager.patientsperfloor];
-        go.GetComponent<Patient>().roomBounds = MapManager.Instance.floors[index / MapManager.patientsperfloor].patientRooms[index % MapManager.patientsperfloor];
-        go.GetComponent<Patient>().agent.Warp(go.GetComponent<Patient>().spawn.position);
-        go.GetComponent<Patient>().patientSO = currentPatients[index];
+        Patient patient = go.GetComponent<Patient>();
+        patient.spawn = floor.patientSpawns[slot];
+        patient.roomBounds = floor.patientRooms[slot];
+        patient.agent.Warp(patient.spawn.position);
+        patient.patientSO = currentPatients[index];
         Spawn(go);
+        patient.patientIndex.Value = allPatients.IndexOf(currentPatients[index]);
         spawnedPatients.Add(go.GetComponent<NetworkObject>().ObjectId);
     }
 

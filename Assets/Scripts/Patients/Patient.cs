@@ -29,11 +29,19 @@ public class Patient : NetworkBehaviour
     public int floor;
 
     [Header("Patience")]
-    public float maxPatience;
+    public float maxPatience;                                      // overwritten on spawn when maxPatienceRange is set
+    public Vector2 maxPatienceRange;                               // (min, max), rolled once per spawn. leave at (0, 0) to use maxPatience as is
+    public Vector2 startingPatienceFraction = new Vector2(1f, 1f); // first rotation only: start at this fraction of max, e.g. (0.8, 1)
     public float patienceDecay;               // patience lost per second while contained
     public float followingDrainDivisor = 10f; // following drains this many times slower
     public float escapeTime;                  // how long an escape lasts before it recontains itself
     public readonly SyncVar<float> patience = new SyncVar<float>();
+    public readonly SyncVar<float> syncedMaxPatience = new SyncVar<float>(); // the rolled max, so clients (menu, minigame settings) see it
+
+    [Header("Patience Warnings")]
+    public float[] warningThresholds = { 0.5f, 0.25f, 0.1f };                              // fractions of max patience, highest first
+    public string[] warningLines = { "*taps foot*", "*grinding teeth*", "*about to snap*" }; // one per threshold
+    private int warningLevel; // how many thresholds patience is currently under
 
     [Header("Health")]
     public int maxHealth;
@@ -71,12 +79,26 @@ public class Patient : NetworkBehaviour
     [Header("Runtime (debug)")]
     public string currentStateName;
     public GameObject aggroedPlayer;
-    public GameObject followingPlayer;
+    
     public float localpatience; // Inspector mirrors of the SyncVars
     public float localhealth;
 
     // Synced so clients can drive animations and sounds from the current state.
     public readonly SyncVar<string> stateName = new SyncVar<string>();
+
+    // The player this patient is following (their NetworkObject), or null. Only the server changes it.
+    public readonly SyncVar<NetworkObject> follower = new SyncVar<NetworkObject>();
+    public GameObject followingPlayer => follower.Value ? follower.Value.gameObject : null;
+
+    // Synced state flags, for client-side UI (Current only exists on the server)
+    public readonly SyncVar<bool> escapedSync = new SyncVar<bool>();
+    public readonly SyncVar<bool> operatedSync = new SyncVar<bool>();
+
+    // Index into PatientManager.allPatients, set on spawn so clients can find this patient's PatientSO. -1 = spawned mid-day.
+    public readonly SyncVar<int> patientIndex = new SyncVar<int>(-1);
+
+    // Every spawned patient on this machine (server and clients)
+    public static readonly List<Patient> All = new List<Patient>();
 
     // ─────────────────────────── States ───────────────────────────
     // These only exist on the server.
@@ -120,6 +142,8 @@ public class Patient : NetworkBehaviour
         Current?.Exit();
         Current = next;
         stateName.Value = next.Name;
+        escapedSync.Value = next is EscapedState;
+        operatedSync.Value = next == Operated;
         Current.Enter();
     }
 
@@ -128,13 +152,30 @@ public class Patient : NetworkBehaviour
     public override void OnStartServer()
     {
         base.OnStartServer();
-        patience.Value = maxPatience;
+        if (maxPatienceRange.y > 0f)
+        {
+            maxPatience = Random.Range(maxPatienceRange.x, maxPatienceRange.y);
+        }
+        syncedMaxPatience.Value = maxPatience;
+        patience.Value = maxPatience * Random.Range(startingPatienceFraction.x, startingPatienceFraction.y);
         health.Value = maxHealth;
 
         BuildStates();
         ChangeState(Contained);
         DefineInteractions();
 
+    }
+
+    public override void OnStartNetwork()
+    {
+        base.OnStartNetwork();
+        All.Add(this);
+    }
+
+    public override void OnStopNetwork()
+    {
+        base.OnStopNetwork();
+        All.Remove(this);
     }
 
     public virtual void Awake()
@@ -156,6 +197,7 @@ public class Patient : NetworkBehaviour
         localpatience = patience.Value;
         localhealth = health.Value;
         currentStateName = stateName.Value;
+        if (!IsServerStarted) maxPatience = syncedMaxPatience.Value; // clients use the rolled max
         if (!IsServerStarted || Current == null)
         {
             return;
@@ -163,6 +205,7 @@ public class Patient : NetworkBehaviour
 
         ServerPreUpdate();
         Current.Tick();
+        CheckPatienceWarnings();
 
         patience.Value = Mathf.Min(patience.Value, maxPatience);
     }
@@ -204,11 +247,7 @@ public class Patient : NetworkBehaviour
     [Server]
     public void Escape()
     {
-        if (followingPlayer)
-        {
-            followingPlayer.GetComponent<PlayerMovement>().releaseFollower();
-            followingPlayer = null;
-        }
+        follower.Value = null; // stop following
         patience.Value = 0;
 
         ChangeState(PickEscapeState());
@@ -268,7 +307,7 @@ public class Patient : NetworkBehaviour
     [Server]
     public virtual void changePatience(float amt)
     {
-        patience.Value += amt;
+        patience.Value = Mathf.Min(patience.Value + amt, maxPatience); // clamped so results show the real change
     }
 
     // ─────────────────────── Interactions ───────────────────────
@@ -324,7 +363,63 @@ public class Patient : NetworkBehaviour
         changePatience(patienceChange);
     }
 
+    // ─────────────────────── Patience warnings ───────────────────────
+
+    // Floating text over the patient the first time patience drops under each threshold.
+    // Climbing back above a threshold (therapy, recontaining) lets it warn again.
+    [Server]
+    private void CheckPatienceWarnings()
+    {
+        if (IsEscaped)
+        {
+            warningLevel = warningThresholds.Length; // no warnings while the escape timer refills patience
+            return;
+        }
+
+        float fraction = maxPatience > 0f ? patience.Value / maxPatience : 1f;
+        int level = 0;
+        while (level < warningThresholds.Length && fraction <= warningThresholds[level]) level++;
+
+        if (level > warningLevel)
+        {
+            string line = GetPatienceWarning(level - 1);
+            if (!string.IsNullOrEmpty(line)) interactable.SpawnFeedback(line);
+        }
+        warningLevel = level;
+    }
+
+    // Line shown when patience first drops under warningThresholds[level]. Override for lines that depend on state.
+    protected virtual string GetPatienceWarning(int level) =>
+        level >= 0 && level < warningLines.Length ? warningLines[level] : null;
+
     // ─────────────────────── Helpers (used by states) ───────────────────────
+
+        [Server]
+    public void SetFollower(PlayerMovement p)
+    {
+        follower.Value = p ? p.NetworkObject : null;
+    }
+
+    // The patient following this player, or null. Works on server and clients.
+    public static Patient FindFollowing(NetworkObject player)
+    {
+        if (!player) return null;
+        foreach (Patient p in All)
+        {
+            if (p.follower.Value == player) return p;
+        }
+        return null;
+    }
+
+    // patientSO only exists on the server; clients look it up through the synced index
+    public PatientSO GetSO()
+    {
+        if (patientSO) return patientSO;
+        int i = patientIndex.Value;
+        List<PatientSO> all = PatientManager.Instance ? PatientManager.Instance.allPatients : null;
+        return all != null && i >= 0 && i < all.Count ? all[i] : null;
+    }
+    
 
     // Drains patience by GetPatienceDrain() / divisor. When it runs out, escapes and returns true.
     public bool DrainPatience(float divisor = 1f)
@@ -491,4 +586,6 @@ public class Patient : NetworkBehaviour
         }
         return count;
     }
+
+    
 }

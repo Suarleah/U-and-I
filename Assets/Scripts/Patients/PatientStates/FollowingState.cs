@@ -12,14 +12,17 @@ public class FollowingState : PatientState
 
     public override void Tick()
     {
-        if (!patient.followingPlayer)
+        GameObject leader = patient.followingPlayer;
+        if (!leader || Patient.IsDead(leader))
         {
+            patient.follower.Value = null;
             patient.ChangeState(patient.Contained);
             return;
         }
         if (patient.DrainPatience(patient.followingDrainDivisor)) return; // escaped
 
-        Vector3 target = patient.followingPlayer.transform.position;
+        Vector3 target = leader.transform.position;
+        
         if (Vector2.Distance(target, patient.transform.position) > patient.followDistance)
         {
             Agent.SetDestination(target);
