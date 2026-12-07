@@ -346,8 +346,9 @@ public class Patient : NetworkBehaviour
     // Use this inside a custom outcome when it should also change numbers.
     protected void ApplyNumbers(GameObject player, int credits, float patienceChange, int playerHealth)
     {
-        if (credits > 0) GameManager.Instance.AddCredits(credits);
-        else if (credits < 0) GameManager.Instance.SubtractCredits(-credits);
+        // set directly: AddCredits/SubtractCredits are server RPCs, which get queued when the server calls them,
+        // so the change landed after the results screen had already measured it
+        GameManager.Instance.credits.Value += credits;
 
         PlayerStats stats = player.GetComponent<PlayerStats>();
         if (playerHealth > 0) stats.Heal(playerHealth, new DamageDetails());

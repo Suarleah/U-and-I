@@ -49,6 +49,11 @@ public class ObserveMinigame : MinigameBase
 
      private bool snapSpotlight;        // snap to the mouse on the first frame after opening
 
+    [Header("Target Pointer")]
+    public RectTransform targetPointer;  // triangle Image. hidden while any target is in the spotlight
+    public float pointerArtAngle = 90f;  // which way the triangle art points: 90 = up, -90 = down, 0 = right
+    public float pointerPadding = 25f;   // canvas units between the spotlight's edge and the triangle
+
     void Awake()
     {
         Instance = this; // set the singleton so other scripts can grab this easily
@@ -104,13 +109,19 @@ public class ObserveMinigame : MinigameBase
         }
 
         CheckSpotlight();
+        UpdatePointer();
     }
+
+    private Vector3 SpotlightCenter() => cursorUI.TransformPoint(cursorUI.rect.center); // works even if the pivot isn't centered
+
+    // lossyScale already includes spotlightSize (set in Configure) and animator scaling
+    private float SpotlightRadius() => Mathf.Min(cursorUI.rect.width, cursorUI.rect.height) * 0.5f * cursorUI.lossyScale.x;
 
     // checks every target against the spotlight circle
     void CheckSpotlight()
     {
-        Vector3 center = cursorUI.TransformPoint(cursorUI.rect.center); // works even if the pivot isn't centered
-        float radius = Mathf.Min(cursorUI.rect.width, cursorUI.rect.height) * 0.5f * cursorUI.lossyScale.x; // lossyScale already includes spotlightSize (set in Configure) and animator scaling
+        Vector3 center = SpotlightCenter();
+        float radius = SpotlightRadius();
 
         var targets = ObserveMinigameTarget.All;
         for (int i = targets.Count - 1; i >= 0; i--)
@@ -118,6 +129,38 @@ public class ObserveMinigame : MinigameBase
             if (i >= targets.Count) continue; // a target got disabled during a callback
             targets[i].SetLit(targets[i].OverlapsCircle(center, radius));
         }
+    }
+
+    // Puts the triangle just outside the spotlight's edge, pointing at the nearest target, so finding it isn't luck
+    void UpdatePointer()
+    {
+        if (!targetPointer) return;
+
+        Vector3 center = SpotlightCenter();
+        ObserveMinigameTarget nearest = null;
+        float best = float.MaxValue;
+        foreach (ObserveMinigameTarget t in ObserveMinigameTarget.All)
+        {
+            float d = (t.transform.position - center).sqrMagnitude;
+            if (d < best)
+            {
+                best = d;
+                nearest = t;
+            }
+        }
+
+        bool show = nearest != null && !AnyTargetLit();
+        if (targetPointer.gameObject.activeSelf != show) targetPointer.gameObject.SetActive(show);
+        if (!show) return;
+
+        // work in the canvas's own space so it's right whatever the canvas scale or camera
+        Vector2 c = canvasRect.InverseTransformPoint(center);
+        Vector2 dir = ((Vector2)canvasRect.InverseTransformPoint(nearest.transform.position) - c).normalized;
+        float radius = SpotlightRadius() / canvasRect.lossyScale.x;
+
+        targetPointer.position = canvasRect.TransformPoint(c + dir * (radius + pointerPadding));
+        float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+        targetPointer.rotation = canvasRect.rotation * Quaternion.Euler(0f, 0f, angle - pointerArtAngle);
     }
 
     void SetAllLit(bool lit)

@@ -44,7 +44,24 @@ public class ConnectWires : MinigameBase
         base.Open();
         correctConnections = 0; // reset progress every time the minigame opens
         score = 6; // will get subtracted if they make mistakes
+        isDragging = false;
+        draggingWire = null;
+        wireHovering = null;
+        ClearWires(start);
+        ClearWires(end);
         SpawnWires();
+    }
+
+    // removes the wires from the last time this minigame was played
+    private void ClearWires(Transform parent)
+    {
+        for (int i = parent.childCount - 1; i >= 0; i--)
+        {
+            Transform child = parent.GetChild(i);
+            if (!child.GetComponent<Wire>()) continue; // leave anything that isn't a wire alone
+            child.SetParent(null, false); // detach now, since Destroy only happens at the end of the frame and the shuffle counts children
+            Destroy(child.gameObject);
+        }
     }
 
     private void SpawnWires()

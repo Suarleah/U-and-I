@@ -23,9 +23,11 @@ public static class UAndISetupTool
     static void RunAll()
     {
         RemoveDoorNetworkTransforms();
+        UnnestMapNetworkObjects();
         BuildPatientInfoPanel();
         BuildResultsScreen();
         ApplyPatienceValues();
+        AddObservePointer();
         Debug.Log("[U and I setup] Done. Check the new objects, then save the scene (Ctrl+S).");
     }
 
@@ -56,6 +58,36 @@ public static class UAndISetupTool
             n++;
         }
         return n;
+    }
+
+    // ─────────────────────── 1b. Nested map objects ───────────────────────
+
+    // On clients, FishNet re-parents a NetworkObject that sits inside another NetworkObject directly onto
+    // that outer object, skipping every plain transform in between. Doors, the operating table and the
+    // switcher sit at (0,0,0) under offset parents inside MapManager, so on clients they all land at
+    // MapManager's position: the center of the map. The host skips that step, so it looks fine there.
+    // Removing their own NetworkObject makes their scripts part of MapManager's NetworkObject (the same way
+    // the CleaningSections already work), so nothing gets re-parented and they stay where you placed them.
+    [MenuItem(Menu + "1b. Un-nest doors, operating table and switcher", false, 20)]
+    static void UnnestMapNetworkObjects()
+    {
+        int fixedCount = 0;
+        foreach (NetworkObject nob in Object.FindObjectsByType<NetworkObject>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (!nob || nob.gameObject.scene != SceneManager.GetActiveScene()) continue;
+            bool isMapObject = nob.GetComponent<Door>() || nob.GetComponent<OperatingTable>() || nob.GetComponent<OperatingRoomSwitcher>();
+            if (!isMapObject) continue;
+
+            Transform parent = nob.transform.parent;
+            if (!parent || !parent.GetComponentInParent<NetworkObject>(true)) continue; // not nested, nothing to fix
+
+            string objectName = nob.name;
+            Undo.DestroyObjectImmediate(nob);
+            fixedCount++;
+            Debug.Log($"[U and I setup] {objectName}: removed its own NetworkObject, it now uses its parent's.");
+        }
+        MarkSceneDirty();
+        Debug.Log($"[U and I setup] Un-nested {fixedCount} map object(s). Save the scene so FishNet re-serializes it.");
     }
 
     // ─────────────────────── 2. Patient info panel ───────────────────────
@@ -268,6 +300,67 @@ public static class UAndISetupTool
             Debug.LogError($"[U and I setup] No Patient component on the root of {path}");
         }
         PrefabUtility.UnloadPrefabContents(root);
+    }
+
+    // ─────────────────────── 5. Observe target pointer ───────────────────────
+
+    const string MinigamePrefabPath = "Assets/Prefabs/Minigames/Minigame Canvas.prefab";
+
+    // Adds the triangle that points at the observe target, using Unity's built-in dropdown arrow (a down-pointing triangle).
+    // Edits the Minigame Canvas prefab, so PT-Game's instance of it picks it up. Prefab edits can't be undone with Ctrl+Z:
+    // to remove it, delete TargetPointer from the prefab.
+    [MenuItem(Menu + "5. Add observe target pointer", false, 24)]
+    static void AddObservePointer()
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(MinigamePrefabPath);
+        if (!root)
+        {
+            Debug.LogError($"[U and I setup] Couldn't open {MinigamePrefabPath}");
+            return;
+        }
+
+        try
+        {
+            ObserveMinigame observe = root.GetComponentInChildren<ObserveMinigame>(true);
+            if (!observe)
+            {
+                Debug.LogError("[U and I setup] No ObserveMinigame in the Minigame Canvas prefab.");
+                return;
+            }
+            if (observe.targetPointer)
+            {
+                Debug.LogWarning("[U and I setup] Observe already has a target pointer, skipping.");
+                return;
+            }
+
+            GameObject go = new GameObject("TargetPointer", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            go.layer = observe.gameObject.layer;
+            go.transform.SetParent(observe.transform, false);
+            go.transform.SetAsLastSibling(); // after HidingLayer, so it draws on top of the darkness
+
+            RectTransform rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(44f, 44f);
+
+            Image img = go.GetComponent<Image>();
+            img.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/DropdownArrow.psd");
+            img.color = new Color(1f, 0.85f, 0.3f); // same yellow as the meter when a target is lit
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+
+            go.SetActive(false); // the minigame shows it when no target is in the spotlight
+
+            observe.targetPointer = rt;
+            observe.pointerArtAngle = -90f; // the dropdown arrow points down
+            observe.pointerPadding = 25f;
+
+            PrefabUtility.SaveAsPrefabAsset(root, MinigamePrefabPath);
+            Debug.Log("[U and I setup] Added TargetPointer to the Observe minigame in the Minigame Canvas prefab.");
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
     }
 
     // ─────────────────────── UI helpers ───────────────────────
