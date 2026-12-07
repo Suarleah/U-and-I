@@ -29,14 +29,12 @@ public class Patient : NetworkBehaviour
     public int floor;
 
     [Header("Patience")]
-    public float maxPatience;                                      // overwritten on spawn when maxPatienceRange is set
-    public Vector2 maxPatienceRange;                               // (min, max), rolled once per spawn. leave at (0, 0) to use maxPatience as is
-    public Vector2 startingPatienceFraction = new Vector2(1f, 1f); // first rotation only: start at this fraction of max, e.g. (0.8, 1)
+    public float maxPatience;
     public float patienceDecay;               // patience lost per second while contained
     public float followingDrainDivisor = 10f; // following drains this many times slower
     public float escapeTime;                  // how long an escape lasts before it recontains itself
     public readonly SyncVar<float> patience = new SyncVar<float>();
-    public readonly SyncVar<float> syncedMaxPatience = new SyncVar<float>(); // the rolled max, so clients (menu, minigame settings) see it
+    [HideInInspector] public float drainDelay; // set by PatientManager on spawn: seconds before patience starts draining (staggers the first escapes)
 
     [Header("Patience Warnings")]
     public float[] warningThresholds = { 0.5f, 0.25f, 0.1f };                              // fractions of max patience, highest first
@@ -152,12 +150,7 @@ public class Patient : NetworkBehaviour
     public override void OnStartServer()
     {
         base.OnStartServer();
-        if (maxPatienceRange.y > 0f)
-        {
-            maxPatience = Random.Range(maxPatienceRange.x, maxPatienceRange.y);
-        }
-        syncedMaxPatience.Value = maxPatience;
-        patience.Value = maxPatience * Random.Range(startingPatienceFraction.x, startingPatienceFraction.y);
+        patience.Value = maxPatience;
         health.Value = maxHealth;
 
         BuildStates();
@@ -197,7 +190,6 @@ public class Patient : NetworkBehaviour
         localpatience = patience.Value;
         localhealth = health.Value;
         currentStateName = stateName.Value;
-        if (!IsServerStarted) maxPatience = syncedMaxPatience.Value; // clients use the rolled max
         if (!IsServerStarted || Current == null)
         {
             return;
@@ -424,6 +416,11 @@ public class Patient : NetworkBehaviour
     // Drains patience by GetPatienceDrain() / divisor. When it runs out, escapes and returns true.
     public bool DrainPatience(float divisor = 1f)
     {
+        if (drainDelay > 0f) // still waiting for this patient's turn in the first-escape stagger
+        {
+            drainDelay -= Time.deltaTime;
+            return false;
+        }
         patience.Value -= GetPatienceDrain() / divisor * Time.deltaTime;
         if (patience.Value > 0)
         {

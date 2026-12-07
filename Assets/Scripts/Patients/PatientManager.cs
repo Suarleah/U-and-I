@@ -24,6 +24,11 @@ public class PatientManager : NetworkBehaviour
     public readonly SyncDictionary<int, int> notesRevealed = new SyncDictionary<int, int>();
 
 
+    [Header("First escape stagger")]
+    public float firstEscapeMin = 45f; // earliest first escape, in seconds into the day
+    public float escapeSpacing = 20f;  // gap between first escapes
+    public float escapeJitter = 4f;    // random extra so it isn't clockwork
+
     private void Awake()
     {
         Instance = this;
@@ -214,9 +219,19 @@ public class PatientManager : NetworkBehaviour
     public void SpawnAllPatients() //only call to reset
     {
         spawnedPatients.Clear();
+
+        // shuffled order, so a different patient goes first each day
+        List<int> order = new List<int>();
+        for (int i = 0; i < currentPatients.Count; i++) order.Insert(Random.Range(0, order.Count + 1), i);
+
         for (int i = 0; i < currentPatients.Count; i++)
         {
-            SpawnPatient(i);
+            Patient p = SpawnPatient(i);
+            if (!p || p.patienceDecay <= 0f) continue;
+
+            // pick when this patient should first escape, then hold its patience until the drain would land there
+            float target = firstEscapeMin + order.IndexOf(i) * escapeSpacing + Random.Range(0f, escapeJitter);
+            p.drainDelay = Mathf.Max(0f, target - p.maxPatience / p.patienceDecay);
         }
     }
 
@@ -228,7 +243,7 @@ public class PatientManager : NetworkBehaviour
     }
 
     [Server]
-    public void SpawnPatient(int index)
+    public Patient SpawnPatient(int index)
     {
         // walk the floors in order, using however many rooms each one has
         int slot = index;
@@ -245,7 +260,7 @@ public class PatientManager : NetworkBehaviour
         if (!floor)
         {
             Debug.LogError($"No room for patient {index} ({currentPatients[index].namee}). Add a room to a FloorManager.");
-            return;
+            return null;
         }
 
         GameObject go = Instantiate(currentPatients[index].prefab);
@@ -257,6 +272,7 @@ public class PatientManager : NetworkBehaviour
         Spawn(go);
         patient.patientIndex.Value = allPatients.IndexOf(currentPatients[index]);
         spawnedPatients.Add(go.GetComponent<NetworkObject>().ObjectId);
+        return patient;
     }
 
     [Server] // this is for patients which are spawned in during the day, ie: if a patient spawns in other patients

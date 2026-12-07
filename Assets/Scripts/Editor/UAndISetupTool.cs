@@ -219,21 +219,21 @@ public static class UAndISetupTool
 
     // ─────────────────────── 4. Patience values on prefabs ───────────────────────
 
-    [MenuItem(Menu + "4. Apply patience values to patient prefabs", false, 23)]
+    [MenuItem(Menu + "4. Apply patience warning lines to patient prefabs", false, 23)]
     static void ApplyPatienceValues()
     {
-        SetPatience("Assets/Prefabs/Patients/PatientZero/PatientZero.prefab", new Vector2(45f, 75f),
+        SetPatience("Assets/Prefabs/Patients/PatientZero/PatientZero.prefab",
             "*taps foot*", "*pacing*", "*about to snap*");
-        SetPatience("Assets/Prefabs/Patients/PatientBoo/PatientBoo.prefab", new Vector2(30f, 50f),
+        SetPatience("Assets/Prefabs/Patients/PatientBoo/PatientBoo.prefab",
             "*shivering*", "*peeking under the blindfold*", "*blindfold slipping*");
-        SetPatience("Assets/Prefabs/Patients/PatientShy/PatientShy.prefab", new Vector2(40f, 60f),
+        SetPatience("Assets/Prefabs/Patients/PatientShy/PatientShy.prefab",
             "*shuffles away*", "*too many people*", "*hiding its face*");
-        SetPatience("Assets/Prefabs/Patients/PatientSpam/PatientSpam.prefab", new Vector2(50f, 80f),
+        SetPatience("Assets/Prefabs/Patients/PatientSpam/PatientSpam.prefab",
             "*1 new notification*", "*99+ notifications*", "*CLICK HERE*");
         AssetDatabase.SaveAssets();
     }
 
-    static void SetPatience(string path, Vector2 range, params string[] lines)
+    static void SetPatience(string path, params string[] lines)
     {
         GameObject root = PrefabUtility.LoadPrefabContents(path);
         if (!root)
@@ -244,12 +244,10 @@ public static class UAndISetupTool
         Patient patient = root.GetComponent<Patient>();
         if (patient)
         {
-            patient.maxPatienceRange = range;
-            patient.startingPatienceFraction = new Vector2(0.8f, 1f);
             patient.warningThresholds = new[] { 0.5f, 0.25f, 0.1f };
             patient.warningLines = lines;
             PrefabUtility.SaveAsPrefabAsset(root, path);
-            Debug.Log($"[U and I setup] {patient.GetType().Name}: max patience {range.x} to {range.y}, starts at 80 to 100%.");
+            Debug.Log($"[U and I setup] {patient.GetType().Name}: patience warning lines set.");
         }
         else
         {

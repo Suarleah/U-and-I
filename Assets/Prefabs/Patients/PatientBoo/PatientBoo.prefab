@@ -787,9 +787,19 @@ MonoBehaviour:
   roomBounds: {fileID: 0}
   floor: 0
   maxPatience: 40
+  maxPatienceRange: {x: 30, y: 50}
+  startingPatienceFraction: {x: 0.8, y: 1}
   patienceDecay: 1
   followingDrainDivisor: 10
   escapeTime: 60
+  warningThresholds:
+  - 0.5
+  - 0.25
+  - 0.1
+  warningLines:
+  - '*shivering*'
+  - '*peeking under the blindfold*'
+  - '*blindfold slipping*'
   maxHealth: 100
   speed: 7
   followingSpeed: 7
@@ -832,7 +842,6 @@ MonoBehaviour:
     m_Bits: 512
   currentStateName: 
   aggroedPlayer: {fileID: 0}
-  followingPlayer: {fileID: 0}
   localpatience: 0
   localhealth: 0
   bodyRenderer: {fileID: 77224146847795703}
