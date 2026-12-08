@@ -31,6 +31,12 @@ public class PatientInteractable : Interactable
             return;
         }
 
+        if (self.resting.Value) // just had an operation
+        {
+            SpawnFeedback($"Needs a break! ({Mathf.CeilToInt(self.RestTimeLeft)}s)");
+            return;
+        }
+
         // one follower per player: drop whoever was following you before
         Patient previous = Patient.FindFollowing(requester.NetworkObject);
         if (previous) previous.SetFollower(null);

@@ -46,9 +46,9 @@ public class LobotomySettings
 [Serializable]
 public class TherapySettings
 {
-    public float timeGiven = 10f;
-    public float amplitudeTolerance = 0.1f;
-    public float frequencyTolerance = 0.1f;
+    public float timeGiven = 20f;
+    public float amplitudeTolerance = 0.15f; // fraction of the amplitude slider's range (0.15 = within 15%)
+    public float frequencyTolerance = 0.25f; // fraction of the frequency slider's range
 
     public TherapySettings Clone() => (TherapySettings)MemberwiseClone();
 }

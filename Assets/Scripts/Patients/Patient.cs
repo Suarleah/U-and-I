@@ -52,6 +52,8 @@ public class Patient : NetworkBehaviour
     public float chaseSpeed;
     public float angularSpeed;
     public float followDistance = 5f;
+    public float followTimeout = 30f;       // seconds of following before it loses interest and goes back to its room
+    public float restAfterOperation = 10f;  // seconds after an operation (or losing interest) before anyone can make it follow again
     public float wanderCooldownMin;
     public float wanderCooldownMax;
     public float escapedWanderRange;
@@ -186,6 +188,10 @@ public class Patient : NetworkBehaviour
         }
     }
 
+    // true while the patient is resting after an operation (can't be made to follow). synced for the patient menu
+    public readonly SyncVar<bool> resting = new SyncVar<bool>();
+    public float RestTimeLeft { get; private set; } // server only
+
     private void Update()
     {
         localpatience = patience.Value;
@@ -194,6 +200,12 @@ public class Patient : NetworkBehaviour
         if (!IsServerStarted || Current == null)
         {
             return;
+        }
+
+        if (RestTimeLeft > 0f)
+        {
+            RestTimeLeft -= Time.deltaTime;
+            if (RestTimeLeft <= 0f) resting.Value = false;
         }
 
         ServerPreUpdate();
@@ -288,13 +300,32 @@ public class Patient : NetworkBehaviour
 
     // Takes the patient off the table and back to following (or contained).
     [Server]
-    public void EndOperation()
+    // rest: false when the operation was cancelled (player backed out). then it just goes back to following, no break
+    public void EndOperation(bool rest = true)
     {
         if (!IsBeingOperated)
         {
             return;
         }
-        ChangeState(followingPlayer ? Following : Contained);
+        if (!rest)
+        {
+            ChangeState(followingPlayer ? Following : Contained);
+            return;
+        }
+        // after every finished operation the patient stops following and rests for a bit,
+        // so players can't operate on the same patient back to back
+        follower.Value = null;
+        ChangeState(Contained);
+        StartRest();
+        interactable.SpawnFeedback("Needs a break!");
+    }
+
+    // Nobody can make it follow for restAfterOperation seconds (after an operation, or after losing interest in following)
+    [Server]
+    public void StartRest()
+    {
+        RestTimeLeft = restAfterOperation;
+        resting.Value = restAfterOperation > 0f;
     }
 
     [Server]

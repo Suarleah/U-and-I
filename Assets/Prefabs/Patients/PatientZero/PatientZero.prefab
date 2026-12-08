@@ -832,9 +832,9 @@ MonoBehaviour:
     maxSpeed: 400
     curve: []
   therapySettings:
-    timeGiven: 10
-    amplitudeTolerance: 0.1
-    frequencyTolerance: 0.1
+    timeGiven: 20
+    amplitudeTolerance: 0.15
+    frequencyTolerance: 0.25
   viewThreshold: 0
   maxViewDist: 0
   viewObstructingLayer:

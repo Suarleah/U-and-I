@@ -74,12 +74,15 @@ public class PatientInfoPanel : MonoBehaviour
         bool mine = me && leader == me.gameObject;
         bool onTable = p.operatedSync.Value;
 
+        bool resting = p.resting.Value;
+
         if (onTable) followStatusText.text = "On the operating table";
+        else if (resting) followStatusText.text = "Needs a break";
         else if (mine) followStatusText.text = "Following you";
         else if (leader) followStatusText.text = "Following " + leader.GetComponent<PlayerStats>().playerName.Value;
         else followStatusText.text = "In its room";
 
-        followButton.interactable = !onTable && me && !me.stats.isDead.Value;
+        followButton.interactable = !onTable && me && !me.stats.isDead.Value && (mine || !resting);
         followButtonLabel.text = mine ? "Unfollow" : leader ? "Take over" : "Follow";
     }
 

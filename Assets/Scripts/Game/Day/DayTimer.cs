@@ -14,11 +14,9 @@ public class DayTimer : MonoBehaviour
     void OnChangeTimer(float prev, float next, bool asServer)
     {
         
-        text.text = "time: " + (int)next;
-        if (next <= 0)
-        {
-            GameManager.Instance.AllPlayersClocked();
-        }
+        text.text = "time: " + Mathf.Max(0, (int)next);
+        // the day ending when time runs out is handled by GameManager on the server.
+        // doing it here ran it on every machine (twice on the host), which loaded the next scene twice
     }
 
     void OnDestroy()

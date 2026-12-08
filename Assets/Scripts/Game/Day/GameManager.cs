@@ -32,6 +32,8 @@ public class GameManager : NetworkBehaviour
 
 
     [SerializeField] private List<int> quotas; //list of quotas in order that players need to pass
+
+    private bool dayEnding; // server only: set once the day has ended, so it can't end twice (timer running out and everyone clocking out together)
     void Awake()
     {
         Instance = this;
@@ -100,11 +102,13 @@ public class GameManager : NetworkBehaviour
                 if (scene.name == "entity test scene")
                 {
                     daytime.Value = 300;
+                    dayEnding = false;
                     break;
                 }
                 if (scene.name == "PT-Game")
                 {
                     daytime.Value = 300;
+                    dayEnding = false;
                     break;
                 }
 
@@ -179,8 +183,12 @@ public class GameManager : NetworkBehaviour
         AllPlayersClocked();
         //After clock out, anything that happens will not count (so for the short animation time they cant die or make money or something)
     }
+    [Server]
     public void AllPlayersClocked()
     {
+        if (dayEnding) return; // already ending: loading the next scene twice breaks the players' connection to their objects
+        dayEnding = true;
+
         foreach (PlayerMovement p in GetPlayers())
         {
             p.stats.ResetPlayer();
@@ -246,9 +254,13 @@ public class GameManager : NetworkBehaviour
         {
             return;
         }
-        if (daytime.Value >= 0)
+        if (daytime.Value > 0)
         {
             daytime.Value -= Time.deltaTime;
+            if (daytime.Value <= 0)
+            {
+                AllPlayersClocked(); // time's up. only the server ends the day, and only once
+            }
         }
 
     }

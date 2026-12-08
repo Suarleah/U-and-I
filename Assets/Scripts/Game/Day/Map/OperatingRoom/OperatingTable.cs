@@ -240,7 +240,7 @@ public class OperatingTable : Interactable
         inUse.Value = false;
         if (patient)
         {
-            patient.EndOperation();
+            patient.EndOperation(rest: false); // backed out, so it keeps following and doesn't need a break
         }
     }
 

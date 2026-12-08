@@ -29,6 +29,7 @@ public static class UAndISetupTool
         ApplyPatienceValues();
         AddObservePointer();
         WritePatientNotes();
+        ApplyTherapyDifficulty();
         Debug.Log("[U and I setup] Done. Check the new objects, then save the scene (Ctrl+S).");
     }
 
@@ -416,6 +417,43 @@ public static class UAndISetupTool
         {
             PrefabUtility.UnloadPrefabContents(root);
         }
+    }
+
+    // ─────────────────────── 7. Therapy difficulty ───────────────────────
+
+    // Time in seconds, then how far off each slider can be, as a fraction of that slider's range.
+    [MenuItem(Menu + "7. Apply therapy difficulty to patient prefabs", false, 26)]
+    static void ApplyTherapyDifficulty()
+    {
+        SetTherapy("Assets/Prefabs/Patients/PatientZero/PatientZero.prefab", 20f, 0.15f, 0.25f);
+        SetTherapy("Assets/Prefabs/Patients/PatientBoo/PatientBoo.prefab", 22f, 0.18f, 0.28f);
+        SetTherapy("Assets/Prefabs/Patients/PatientShy/PatientShy.prefab", 16f, 0.12f, 0.2f);
+        SetTherapy("Assets/Prefabs/Patients/PatientSpam/PatientSpam.prefab", 18f, 0.15f, 0.25f);
+        AssetDatabase.SaveAssets();
+    }
+
+    static void SetTherapy(string path, float time, float amplitudeTolerance, float frequencyTolerance)
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(path);
+        if (!root)
+        {
+            Debug.LogError($"[U and I setup] Couldn't open {path}");
+            return;
+        }
+        Patient patient = root.GetComponent<Patient>();
+        if (patient)
+        {
+            patient.therapySettings.timeGiven = time;
+            patient.therapySettings.amplitudeTolerance = amplitudeTolerance;
+            patient.therapySettings.frequencyTolerance = frequencyTolerance;
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            Debug.Log($"[U and I setup] {patient.GetType().Name}: therapy {time}s, within {amplitudeTolerance:P0} / {frequencyTolerance:P0}.");
+        }
+        else
+        {
+            Debug.LogError($"[U and I setup] No Patient component on the root of {path}");
+        }
+        PrefabUtility.UnloadPrefabContents(root);
     }
 
     // ─────────────────────── UI helpers ───────────────────────

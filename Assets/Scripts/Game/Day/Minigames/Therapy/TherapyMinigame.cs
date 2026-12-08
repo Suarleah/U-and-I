@@ -27,9 +27,12 @@ public class TherapyMinigame : MinigameBase
 
     [Header("Difficulty")]
     public Image timerVisual;
-    public float amplitudeTolerance = 0.2f; // how close counts as a match
-    public float frequencyTolerance = 0.2f;//howdcdllekje
-    public float timeGiven = 45f; // seconds allowed per round
+    // How far off still counts as a match, as a fraction of that slider's range (0.15 = within 15% of the range).
+    // A fraction instead of raw units, because the sliders use very different scales (amplitude 50 to 340, frequency 0.1 to 0.5).
+    public float amplitudeTolerance = 0.15f;
+    public float frequencyTolerance = 0.25f;
+    public float timeGiven = 20f; // seconds allowed per round
+    public float[] timeLeftForRoll = { 0.5f, 0.4f, 0.3f, 0.2f, 0.1f }; // fraction of time left needed for a 6, 5, 4, 3, 2. anything slower is a 1
     [SerializeField] private float scoreTime;
 
     public override void Open()
@@ -94,51 +97,28 @@ public class TherapyMinigame : MinigameBase
     }
     public void CheckMatch()
     {
-        bool ampMatch = Mathf.Abs(playerAmplitude - patientAmplitude) <= amplitudeTolerance; // check amplitude closeness
-        // true if absolute value of diff between player and patient amp is less than or equal to the max/min diff amount
-        // if they are closer than amplitudeTolerance together, they did it!!!
-        bool freqMatch = Mathf.Abs(playerFrequency - patientFrequency) <= frequencyTolerance; // check frequency closeness
+        float ampRange = Mathf.Max(0.0001f, amplitudeRange.y - amplitudeRange.x);
+        float freqRange = Mathf.Max(0.0001f, frequencyRange.y - frequencyRange.x);
+        bool ampMatch = Mathf.Abs(playerAmplitude - patientAmplitude) <= amplitudeTolerance * ampRange; // check amplitude closeness
+        // if they are within amplitudeTolerance (a fraction of the slider's range) of each other, they did it!!!
+        bool freqMatch = Mathf.Abs(playerFrequency - patientFrequency) <= frequencyTolerance * freqRange; // check frequency closeness
 
         if (ampMatch && freqMatch) // both need to be within tolerance to pass
         {
             Debug.Log("Close enough");
             
 
-            if (scoreTime / timeGiven >= .80)
+            float timeLeft = scoreTime / timeGiven;
+            for (int i = 0; i < timeLeftForRoll.Length; i++)
             {
-                OnGameResult(6); // if they finished with 90% or more of their time left
-                return;
+                if (timeLeft >= timeLeftForRoll[i])
+                {
+                    OnGameResult(6 - i); // 6 for the fastest, then 5, 4...
+                    return;
+                }
             }
-            if (scoreTime / timeGiven >= .70)
-            {
-                OnGameResult(5); // if they finished with 80% or more of their time left
-                return;
-            }
-            if (scoreTime / timeGiven >= .60)
-            {
-                OnGameResult(4); // if they finished with 65% or more of their time left
-                return;
-            }
-            if (scoreTime / timeGiven >= .50)
-            {
-                OnGameResult(3); // if they finished with 50% or more of their time left
-                return;
-            }
-            if (scoreTime / timeGiven >= .40)
-            {
-                OnGameResult(2); // if they finished with 35% or more of their time left
-                return;
-            }
-            if (scoreTime / timeGiven > 0)
-            {
-                OnGameResult(1); // if they finished
-                return;
-            }
-            if (scoreTime == 0)
-            {
-                OnGameResult(0); // they didn't even finish
-                return;
-            }
+            OnGameResult(1); // matched, but slowly (or right as time ran out)
+            return;
         }
         else if (scoreTime == 0)
         {
