@@ -13,6 +13,7 @@ public class SecurityTerminal : Interactable
 
         SecurityMenu securityMenu = UIManager.Instance.MinimapCanvas.GetComponent<SecurityMenu>();
         securityMenu.enabled = true; // re-enable in case the Map item left it off
+        securityMenu.terminal = this; // cleanup failure text shows above this terminal
 
         UIManager.Instance.MinimapCanvas.GetComponent<MinimapManager>().setFloor(floor);
         securityMenu.setFloor(floor);

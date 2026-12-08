@@ -15,6 +15,8 @@ public class SecurityMenu : MonoBehaviour
     public List<Button> doorButtons; //corresponding buttons for doors (2 for each door 1 is open 1 is close)
     public List<Button> zoneButtons; //corresponding buttons for zones
 
+    [HideInInspector] public Interactable terminal; //the security terminal that opened this menu, so cleanup failures show text above it
+
     void OnEnable() 
     {
        
@@ -77,7 +79,7 @@ public class SecurityMenu : MonoBehaviour
 
     public void CleanZone(int section)
     {
-        cleaningZones[section].CleanUp();
+        cleaningZones[section].CleanUp(terminal);
     }
 
     public void OpenDoor(int door)

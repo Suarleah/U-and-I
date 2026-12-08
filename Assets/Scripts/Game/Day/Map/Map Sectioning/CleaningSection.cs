@@ -16,6 +16,8 @@ public class CleaningSection : NetworkBehaviour
 
     public Coroutine preparation;
 
+    [SerializeField] private int cleanCost = 30; // credits spent per cleanup
+
     [Header("Sweep")]
     [SerializeField] private float sweepDuration = 0.8f;
     [SerializeField] private Color sweepColor = new Color(0f, 0f, 0f, 0.85f);
@@ -52,26 +54,35 @@ public class CleaningSection : NetworkBehaviour
         }
     }
 
+    // source: the security terminal that asked, so failure text shows above it. can be null
     [ServerRpc(RequireOwnership = false)]
-    public void CleanUp()
+    public void CleanUp(Interactable source)
     {
         if (!activatable.Value || sweeping)
         {
+            Feedback(source, "Not ready yet!");
             return;
         }
         if (zonePatients.Count <= 0 && zonePlayers.Count <= 0) //if there arent any entities in the zone, it wont be fired
         {
+            Feedback(source, "Nothing to clean up!");
             return;
         }
-        if (!GameManager.Instance.TrySpendCredits(30)) //try to spend 50, if you dont have em, you cant clean
+        if (!GameManager.Instance.TrySpendCredits(cleanCost)) //if you dont have enough credits, you cant clean
         {
-            //debug youre too poor.
+            Feedback(source, $"Not enough credits! ({cleanCost} needed)");
             return;
         }
 
         activatable.Value = false;
         PlaySweepVisualAllClients();
         StartCoroutine(ServerSweep());
+    }
+
+    [Server]
+    private static void Feedback(Interactable source, string text)
+    {
+        if (source) source.SpawnFeedback(text);
     }
 
     [Server]
