@@ -39,19 +39,21 @@ public class VoteManager : NetworkBehaviour
     private readonly SyncList<int> choiceIds = new SyncList<int>();
 
     [Header("Shop Screen")]
-    private ShopManager shopManager;
     public Transform[] spawnPoints;
     
 
+
+    void Awake()
+    {
+        Instance = this; // in Awake so other scripts' Start can always find it
+    }
 
     async void Start()
     {
 
         NetworkManager.SceneManager.OnClientPresenceChangeEnd += PlayerDoneLoading;
         playersToLoad = RelayManager.Instance.currentPlayersCount;
-        Instance = this;
         patientManager = PatientManager.Instance;
-        shopManager = ShopManager.Instance;
 
 
 
@@ -195,7 +197,7 @@ public class VoteManager : NetworkBehaviour
         }
         SetActiveObservers(networkObjects.ToArray());
 
-        shopManager.BeginShopping();
+        ShopManager.Instance.BeginShopping(); // looked up now, not saved in Start: the shop might not have existed yet back then
     }
 
     [ObserversRpc]

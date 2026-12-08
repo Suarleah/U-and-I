@@ -796,10 +796,10 @@ MonoBehaviour:
   - 0.25
   - 0.1
   warningLines:
-  - '*1 new notification*'
-  - '*99+ notifications*'
-  - '*CLICK HERE*'
-  calmLine: '*0 notifications*'
+  - '*getting restless*'
+  - '*agitated*'
+  - '*about to escape!*'
+  calmLine: '*calm*'
   maxHealth: 100
   speed: 3.5
   followingSpeed: 7

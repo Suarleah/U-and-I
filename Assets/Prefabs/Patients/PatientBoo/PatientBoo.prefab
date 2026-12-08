@@ -796,10 +796,10 @@ MonoBehaviour:
   - 0.25
   - 0.1
   warningLines:
-  - '*shivering*'
-  - '*peeking under the blindfold*'
-  - '*blindfold slipping*'
-  calmLine: '*perfectly still*'
+  - '*getting restless*'
+  - '*agitated*'
+  - '*about to escape!*'
+  calmLine: '*calm*'
   maxHealth: 100
   speed: 7
   followingSpeed: 7

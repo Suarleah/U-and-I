@@ -796,10 +796,10 @@ MonoBehaviour:
   - 0.25
   - 0.1
   warningLines:
-  - '*shuffles away*'
-  - '*too many people*'
-  - '*hiding its face*'
-  calmLine: '*keeping to itself*'
+  - '*getting restless*'
+  - '*agitated*'
+  - '*about to escape!*'
+  calmLine: '*calm*'
   maxHealth: 100
   speed: 5
   followingSpeed: 7

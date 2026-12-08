@@ -38,10 +38,14 @@ public class ShopManager : NetworkBehaviour
     public Transform dropZone; // where purchased items land
     public float dropScatterRadius = 0.5f; // spreads simultaneous purchases apart instead of stacking them exactly
 
+    void Awake()
+    {
+        // set in Awake, not Start: VoteManager looks this up, and Start order between objects isn't guaranteed (it differed in builds)
+        Instance = this;
+    }
+
     async void Start()
     {
-        Instance = this;
-
         sld = new SceneLoadData(sceneToLoad);
         sld.ReplaceScenes = ReplaceOption.All;
 
