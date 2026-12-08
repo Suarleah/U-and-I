@@ -29,11 +29,11 @@ public class PatientShy : Patient
 
     protected override void DefineInteractions()
     {
-        DefineInteraction(Lobotomy,      Numbers(5, -50, -20),  Numbers(10, -30, -10), Numbers(10, -15, 0),   Numbers(15, 10, 0),   Numbers(20, 25, 0),  Numbers(30, 40, 0));
-        DefineInteraction(Observe,       Numbers(20, -50, -50), Numbers(20, -50, -25), Numbers(20, -25, -10), Numbers(30, -15, 0),  Numbers(30, -10, 0), Numbers(30, 0, 0));
+        DefineInteraction(Lobotomy,      Numbers(15, 15, -20), Numbers(25, 0, -15), Numbers(30, 0, -10), Numbers(35, 5, -10), Numbers(45, 10, -5), Numbers(55, -5, -20));
+        DefineInteraction(Observe,       Numbers(15, 10, -15), Numbers(20, -5, -15), Numbers(25, -10, -10), Numbers(30, -10, -10), Numbers(35, -15, -5), Numbers(45, -15, -15));
         DefineInteraction(Bribe,         Numbers(10, -30, -50), Numbers(10, -20, -30), Numbers(10, 0, -20),   Numbers(10, 10, -10), Numbers(10, 10, 0),  Numbers(10, 20, 0));
-        DefineInteraction(Therapy,       Numbers(20, -30, -30), Numbers(20, -15, -10), Numbers(20, 10, 0),    Numbers(25, 10, 0),   Numbers(30, 20, 10), Numbers(30, 30, 20));
-        DefineInteraction(ElectricChair, Numbers(20, -30, -30), Numbers(20, -5, -10),  Numbers(20, 0, 0),     Numbers(20, 0, 0),    Numbers(35, 0, 0),   Numbers(50, 20, 0));
+        DefineInteraction(Therapy,       Numbers(15, 10, -20), Numbers(20, -10, -15), Numbers(25, -15, -10), Numbers(30, -15, -10), Numbers(35, -20, -5), Numbers(45, -20, -15));
+        DefineInteraction(ElectricChair, Numbers(15, 15, -15), Numbers(25, 5, -10), Numbers(30, 0, -10), Numbers(35, 5, -5), Numbers(45, 5, -5), Numbers(60, 10, 0));
     }
 }
 

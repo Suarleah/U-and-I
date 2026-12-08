@@ -88,9 +88,9 @@ public class PatientSpam : Patient
     protected override void DefineInteractions()
     {
         // AdBurst(ads, credits, patience, playerHealth), rolls 1 through 6
-        DefineInteraction(Observe,       AdBurst(6, 10, -20, -10),  AdBurst(4, 10, -10, 0),   AdBurst(2, 10, -5, 0),    AdBurst(1, 15, 0, 0),   AdBurst(0, 15, 5, 0),  AdBurst(0, 20, 10, 0));
-        DefineInteraction(Therapy,       AdBurst(5, 10, -15, -10),  AdBurst(3, 10, -5, 0),    AdBurst(1, 10, 5, 0),     AdBurst(0, 15, 15, 0),  AdBurst(0, 20, 20, 0), ClearAndCalm(25, 30));
-        DefineInteraction(ElectricChair, AdBurst(10, 10, -40, -30), AdBurst(6, 15, -25, -20), AdBurst(4, 20, -15, -10), AdBurst(2, 20, -10, 0), AdBurst(0, 25, -5, 0), AdBurst(0, 35, -5, 0));
-        DefineInteraction(Lobotomy,      AdBurst(8, 5, -40, -20),   AdBurst(5, 10, -20, -10), AdBurst(2, 10, 0, 0),     AdBurst(0, 15, 20, 0),  AdBurst(0, 20, 35, 0), ClearAndCalm(25, 50));
+        DefineInteraction(Observe,       AdBurst(4, 10, -15, -10), AdBurst(3, 10, -10, -5), AdBurst(2, 15, -10, 0), AdBurst(1, 15, -5, 0), AdBurst(0, 20, -5, 0), AdBurst(0, 25, 0, 0));
+        DefineInteraction(Therapy,       AdBurst(4, 10, -15, -10), AdBurst(3, 10, -10, -5), AdBurst(2, 15, -5, -5), AdBurst(1, 15, -5, 0), AdBurst(0, 20, 0, 0), ClearAndCalm(25, 10));
+        DefineInteraction(ElectricChair, AdBurst(6, 25, -35, 5), AdBurst(4, 30, -30, 10), AdBurst(3, 35, -30, 10), AdBurst(2, 40, -25, 15), AdBurst(1, 45, -25, 15), AdBurst(0, 55, -20, 20));
+        DefineInteraction(Lobotomy,      AdBurst(6, 10, -25, -20), AdBurst(4, 15, -20, -15), AdBurst(2, 15, -15, -10), AdBurst(1, 20, -10, -5), AdBurst(0, 25, -5, 0), ClearAndCalm(30, 0));
     }
 }

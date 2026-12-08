@@ -23,6 +23,13 @@ public class PatientManager : NetworkBehaviour
     // How many notes have been unlocked per patient, keyed by index in allPatients. Synced for the patient menu. Persists across days.
     public readonly SyncDictionary<int, int> notesRevealed = new SyncDictionary<int, int>();
 
+    // The players' lineup, as indexes into allPatients. Synced so every notebook can build its pages from it,
+    // including notebooks that didn't exist yet when a patient was added (like the starting patients, picked in the lobby).
+    public readonly SyncList<int> lineup = new SyncList<int>();
+
+    [Header("Starting lineup")]
+    public PatientSO startingPatient; // the only patient in the lineup before the first vote. leave empty to use the patient named "PatientZero"
+
 
     [Header("First escape stagger")]
     public float firstEscapeMin = 45f; // earliest first escape, in seconds into the day
@@ -42,6 +49,36 @@ public class PatientManager : NetworkBehaviour
 
         // This ensures the object is fully initialized on the network 
         // before you read from or write to SyncVars/SyncObjects
+        lineup.OnChange += OnLineupChange;
+        SyncNotebookPages();
+    }
+
+    private void OnLineupChange(SyncListOperation op, int index, int oldItem, int newItem, bool asServer)
+    {
+        if (!asServer) SyncNotebookPages();
+    }
+
+    // Makes sure the local player's notebook has a page for every patient in the lineup, with every note unlocked so far.
+    // Safe to call any number of times: called when the lineup changes and when the local player spawns.
+    public void SyncNotebookPages()
+    {
+        NotebookManager notebook = PlayerMovement.LocalInstance ? PlayerMovement.LocalInstance.myNotebook : null;
+        if (!notebook) return;
+
+        foreach (int idx in lineup)
+        {
+            if (idx < 0 || idx >= allPatients.Count) continue;
+            PatientSO patient = allPatients[idx];
+            if (notebook.HasPage(patient)) continue;
+
+            notebook.CreatePage(patient);
+            notesRevealed.TryGetValue(idx, out int count); // catch up on notes unlocked before this page existed
+            for (int i = 0; i < count && i < patient.LogCount; i++)
+            {
+                string log = patient.GetLog(i);
+                if (!string.IsNullOrWhiteSpace(log)) notebook.AddInfoToPatient(patient, log);
+            }
+        }
     }
 
     public override void OnStartServer()
@@ -49,9 +86,11 @@ public class PatientManager : NetworkBehaviour
         base.OnStartServer();
         if (IsServerInitialized)
         {
-            //so the first day isnt too boring, itll start off with 2 extra random patients
-            selectPatient(unusedPatients[Random.Range(0, unusedPatients.Count)]);
-            //selectPatient(unusedPatients[Random.Range(0,unusedPatients.Count)]);
+            // the lineup starts with Patient Zero only. the vote before day 1 (the lobby loads PT-Vote first)
+            // then offers 3 of the others, so day 1 has 2 patients
+            PatientSO first = startingPatient ? startingPatient : allPatients.Find(p => p && p.namee == "PatientZero");
+            if (first) selectPatient(first);
+            else Debug.LogWarning("No starting patient set and no patient named PatientZero, the lineup starts empty.");
         }
         spawnedPatients.OnChange += OnSpawnedPatientsChange;
         FishNet.InstanceFinder.NetworkManager.SceneManager.OnLoadEnd += OnLoadEnd;
@@ -131,8 +170,7 @@ public class PatientManager : NetworkBehaviour
         currentPatients.Add(patient);
         unusedPatients.Remove(patient);
 
-        int idx = allPatients.IndexOf(patient);
-        RpcAddNotebookPage(idx); // page starts with no notes; operations unlock them (see RevealNextNote)
+        lineup.Add(allPatients.IndexOf(patient)); // every notebook adds a page for it (see SyncNotebookPages). operations unlock its notes
     }
 
     // Call after a completed operation. Unlocks the next note for this patient, if any are left.
@@ -181,15 +219,6 @@ public class PatientManager : NetworkBehaviour
             if (!string.IsNullOrWhiteSpace(patient.GetLog(i))) max++;
         }
         return max;
-    }
-
-    [ObserversRpc]
-    private void RpcAddNotebookPage(int patientIndex)
-    {
-        if (PlayerMovement.LocalInstance != null)
-        {
-            PlayerMovement.LocalInstance.myNotebook.CreatePage(allPatients[patientIndex]);
-        }
     }
 
     [ObserversRpc]

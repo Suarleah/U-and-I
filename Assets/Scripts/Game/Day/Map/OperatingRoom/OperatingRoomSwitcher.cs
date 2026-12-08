@@ -6,7 +6,7 @@ public class OperatingRoomSwitcher : Interactable
 {
 
     public OperatingTable table; //the operating table this one is connected to.
-    public OperatingRoomFloor operatingFloor; //the floor this is connected to
+    public OperatingRoomFloor operatingFloor; //the floor this is connected to. no longer used: switching used to kill players standing in the room
 
 
     public override void UIButtonPressed(string info)
@@ -16,30 +16,26 @@ public class OperatingRoomSwitcher : Interactable
             GiveFeedback("On Cooldown!");
             return;
         }
-        //theoretically also changes the room decor and kills the player in the area.
+        //switching modes no longer kills players in the room (there were no visuals warning them)
         if (info == "Observe")
         {
             
            table.mode = OperatingTable.Operation.Observe;
-           operatingFloor.Switch(table.mode);
         }
 
         if (info == "Therapy")
         {
             table.mode = OperatingTable.Operation.Therapy;
-            operatingFloor.Switch(table.mode);
-        }
+         }
 
         if (info == "Lobotomy")
         {
             table.mode = OperatingTable.Operation.Lobotomy;
-            operatingFloor.Switch(table.mode);
-        }
+         }
 
         if (info == "Electric Chair")
         {
            table.mode = OperatingTable.Operation.Electric_Chair;
-           operatingFloor.Switch(table.mode);
         }
         StartCoroutine(goOnCooldown(cooldown));
     }

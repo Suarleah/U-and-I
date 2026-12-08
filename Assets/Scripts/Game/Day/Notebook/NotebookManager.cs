@@ -48,6 +48,16 @@ public class NotebookManager : MonoBehaviour
         //when button click, open specific page
     }
 
+    public bool HasPage(PatientSO patient)
+    {
+        foreach (GameObject go in pages)
+        {
+            NotebookPage np = go.GetComponent<NotebookPage>();
+            if (np != null && np.patientSO == patient) return true;
+        }
+        return false;
+    }
+
     public void AddInfoToPatient(PatientSO patient, string info)
     {
         foreach (GameObject go in pages)

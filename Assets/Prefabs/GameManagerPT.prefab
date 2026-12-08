@@ -703,7 +703,7 @@ MonoBehaviour:
   quotaText: {fileID: 135509191508200772}
   winScene: PT-Vote
   loseScene: PT-Lose
-  quotas: 6400000096000000c80000002c010000f4010000
+  quotas: 2c01000090010000f401000058020000bc020000
 --- !u!1 &8334926607483567639
 GameObject:
   m_ObjectHideFlags: 0

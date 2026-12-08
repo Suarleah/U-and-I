@@ -15,10 +15,14 @@ MonoBehaviour:
   prefab: {fileID: 9006883238750405188, guid: 0e191b48796e34cb99a53dfdd5b184e6, type: 3}
   id: 0
   namee: PatientZero
-  desc: The first patient
+  desc: Bless you.
   myPhoto: {fileID: 21300000, guid: adb7f1e18e34a47479017ab457c6055b, type: 3}
-  log1: likes to go to airports
-  log2: favorite food is bats
-  log3: Anti-vaxxer
-  log4: Likes pina coladas
-  log5: and getting caught in the rain
+  log1: The patient has shown symptoms of a common cold since admission. Symptoms
+    have not improved.
+  log2: The patient sleeps for most of the day and did not resist routine observation.
+  log3: The patient was noticeably calmer after therapy. The effect was stronger
+    when the session went well.
+  log4: During electric chair treatment, the patient became hostile. The staff member
+    operating the chair was injured.
+  log5: Lobotomy did not improve the patient's condition. The patient was more agitated
+    afterward, and staff were injured.

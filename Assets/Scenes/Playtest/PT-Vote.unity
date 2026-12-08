@@ -5396,6 +5396,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShopZone
   item: {fileID: 0}
+  fillBox: {fileID: 0}
   endZone: 1
 --- !u!61 &1219544572
 BoxCollider2D:
@@ -7840,7 +7841,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   player: {fileID: 0}
   currentInteraction: {fileID: 0}
-  PatientInteractionCanvas: {fileID: 2059191322}
+  modalOpen: 0
   OperatingRoomCanvas: {fileID: 0}
   MinimapCanvas: {fileID: 1711183802}
   bottomLeftCornerInteraction: {fileID: 0}
@@ -8583,9 +8584,9 @@ MonoBehaviour:
   sceneToLoad: PT-Game
   catalog:
   - item: {fileID: 11400000, guid: d1845cb9a098447d795d3940bcc7e3a3, type: 2}
-    cost: 0
-  - item: {fileID: 11400000, guid: 8125f51e0957f4961b9a1991c9270a7a, type: 2}
     cost: 5
+  - item: {fileID: 11400000, guid: 8125f51e0957f4961b9a1991c9270a7a, type: 2}
+    cost: 10
   - item: {fileID: 11400000, guid: 1dd1c90c595134326b94444fa95e8555, type: 2}
     cost: 50
   - item: {fileID: 11400000, guid: 6309630043d934035acc8fb01404535a, type: 2}

@@ -28,6 +28,7 @@ public static class UAndISetupTool
         BuildResultsScreen();
         ApplyPatienceValues();
         AddObservePointer();
+        WritePatientNotes();
         Debug.Log("[U and I setup] Done. Check the new objects, then save the scene (Ctrl+S).");
     }
 
@@ -267,15 +268,69 @@ public static class UAndISetupTool
     [MenuItem(Menu + "4. Apply patience mood lines to patient prefabs", false, 23)]
     static void ApplyPatienceValues()
     {
-        SetPatience("Assets/Prefabs/Patients/PatientZero/PatientZero.prefab", "*sitting quietly*",
-            "*taps foot*", "*pacing*", "*about to snap*");
-        SetPatience("Assets/Prefabs/Patients/PatientBoo/PatientBoo.prefab", "*perfectly still*",
-            "*shivering*", "*peeking under the blindfold*", "*blindfold slipping*");
-        SetPatience("Assets/Prefabs/Patients/PatientShy/PatientShy.prefab", "*keeping to itself*",
-            "*shuffles away*", "*too many people*", "*hiding its face*");
-        SetPatience("Assets/Prefabs/Patients/PatientSpam/PatientSpam.prefab", "*0 notifications*",
-            "*1 new notification*", "*99+ notifications*", "*CLICK HERE*");
+        // same ladder for every patient, so players can read any of them at a glance:
+        // calm line, then the lines for under 50%, 25% and 10% patience
+        SetPatience("Assets/Prefabs/Patients/PatientZero/PatientZero.prefab", "*calm*",
+            "*getting restless*", "*agitated*", "*about to escape!*");
+        SetPatience("Assets/Prefabs/Patients/PatientBoo/PatientBoo.prefab", "*calm*",
+            "*getting restless*", "*agitated*", "*about to escape!*");
+        SetPatience("Assets/Prefabs/Patients/PatientShy/PatientShy.prefab", "*calm*",
+            "*getting restless*", "*agitated*", "*about to escape!*");
+        SetPatience("Assets/Prefabs/Patients/PatientSpam/PatientSpam.prefab", "*calm*",
+            "*getting restless*", "*agitated*", "*about to escape!*");
         AssetDatabase.SaveAssets();
+    }
+
+    // ─────────────────────── 6. Patient notes ───────────────────────
+
+    // Overwrites log1 to log5 on each PatientSO. Written as dry staff observation logs: each one states what
+    // happened under which conditions, which hints at the patient's mechanics without spelling them out.
+    [MenuItem(Menu + "6. Write patient notes", false, 25)]
+    static void WritePatientNotes()
+    {
+        SetNotes("Assets/Prefabs/Patients/PatientZero/PatientZeroSO.asset",
+            "The patient has shown symptoms of a common cold since admission. Symptoms have not improved.",
+            "The patient sleeps for most of the day and did not resist routine observation.",
+            "The patient was noticeably calmer after therapy. The effect was stronger when the session went well.",
+            "During electric chair treatment, the patient became hostile. The staff member operating the chair was injured.",
+            "Lobotomy did not improve the patient's condition. The patient was more agitated afterward, and staff were injured.");
+        SetNotes("Assets/Prefabs/Patients/PatientBoo/PatientBooSO.asset",
+            "The patient stops moving while it is being watched. Its patience did not decrease while it was observed.",
+            "The patient only removes its blindfold while pursuing staff.",
+            "The patient responded well to observation. Its patience increased after most sessions.",
+            "The patient lost interest during therapy. Its patience decreased regardless of the result.",
+            "Staff were injured during both electric chair treatment and lobotomy. Injuries were less severe when the operation went well.");
+        SetNotes("Assets/Prefabs/Patients/PatientShy/PatientShySO.asset",
+            "The patient loses patience faster when more people are nearby. When left alone, it remained calm.",
+            "After escaping, the patient only pursued staff who had looked at it. It did not stop pursuing them.",
+            "Operations on this patient produced more credits than average. Staff were injured in most sessions.",
+            "The patient's patience increased after electric chair treatment and lobotomy.",
+            "When an operation went badly, the patient became calmer. When an operation went perfectly, it became agitated, except during electric chair treatment.");
+        SetNotes("Assets/Prefabs/Patients/PatientSpam/PatientSpamSO.asset",
+            "The patient became excited during every type of operation. Its patience decreased after most sessions.",
+            "Staff near the patient reported advertisements appearing on their screens. Worse operation results produced more of them.",
+            "During electric chair treatment, the operating staff member's injuries healed. The session produced a large amount of credits, but the patient's patience dropped sharply.",
+            "A perfect therapy session or lobotomy removed all advertisements from staff screens.",
+            "When the patient escaped, every staff member received advertisements regardless of distance.");
+        AssetDatabase.SaveAssets();
+    }
+
+    static void SetNotes(string path, params string[] notes)
+    {
+        PatientSO so = AssetDatabase.LoadAssetAtPath<PatientSO>(path);
+        if (!so)
+        {
+            Debug.LogError($"[U and I setup] Couldn't find {path}");
+            return;
+        }
+        Undo.RecordObject(so, "Write patient notes");
+        so.log1 = notes[0];
+        so.log2 = notes[1];
+        so.log3 = notes[2];
+        so.log4 = notes[3];
+        so.log5 = notes[4];
+        EditorUtility.SetDirty(so);
+        Debug.Log($"[U and I setup] {so.namee}: notes written.");
     }
 
     static void SetPatience(string path, string calmLine, params string[] lines)

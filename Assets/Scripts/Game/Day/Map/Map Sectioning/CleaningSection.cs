@@ -63,7 +63,7 @@ public class CleaningSection : NetworkBehaviour
         {
             return;
         }
-        if (!GameManager.Instance.TrySpendCredits(50)) //try to spend 50, if you dont have em, you cant clean
+        if (!GameManager.Instance.TrySpendCredits(30)) //try to spend 50, if you dont have em, you cant clean
         {
             //debug youre too poor.
             return;

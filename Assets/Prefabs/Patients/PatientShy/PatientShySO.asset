@@ -17,8 +17,12 @@ MonoBehaviour:
   namee: PatientShy
   desc: Don't look!
   myPhoto: {fileID: 21300000, guid: b6d322f36f88b49428385ae1d154020d, type: 3}
-  log1: '#1 hater of hide and seek'
-  log2: Frequents r/kitchencels
-  log3: Put in a special request to have as little people attend to them as possible
-  log4: Somtimes enjoys lounging on the electric chair
-  log5: Dont ask for their opinions on the IDF
+  log1: The patient loses patience faster when more people are nearby. When left
+    alone, it remained calm.
+  log2: After escaping, the patient only pursued staff who had looked at it. It did
+    not stop pursuing them.
+  log3: Operations on this patient produced more credits than average. Staff were
+    injured in most sessions.
+  log4: The patient's patience increased after electric chair treatment and lobotomy.
+  log5: When an operation went badly, the patient became calmer. When an operation
+    went perfectly, it became agitated, except during electric chair treatment.

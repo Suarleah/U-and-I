@@ -38,8 +38,8 @@ public class Patient : NetworkBehaviour
 
     [Header("Patience Warnings")]
     public float[] warningThresholds = { 0.5f, 0.25f, 0.1f };                              // fractions of max patience, highest first
-    public string[] warningLines = { "*taps foot*", "*grinding teeth*", "*about to snap*" }; // one per threshold
-    public string calmLine = "*seems calm*"; // patient menu text while patience is above every threshold
+    public string[] warningLines = { "*getting restless*", "*agitated*", "*about to escape!*" }; // one per threshold
+    public string calmLine = "*calm*"; // patient menu text while patience is above every threshold
     private int warningLevel; // how many thresholds patience is currently under
 
     [Header("Health")]

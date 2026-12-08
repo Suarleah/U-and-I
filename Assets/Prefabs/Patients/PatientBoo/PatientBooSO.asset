@@ -15,10 +15,14 @@ MonoBehaviour:
   prefab: {fileID: 9006883238750405188, guid: 918bdd1c0a1af4f659df10b58e30f6b2, type: 3}
   id: 1
   namee: PatientBoo
-  desc: boo
+  desc: Peekaboo!
   myPhoto: {fileID: 21300000, guid: baa8e263b1ae34157a361d1c5669008b, type: 3}
-  log1: likes to go to airports
-  log2: favorite food is bats
-  log3: Anti-vaxxer
-  log4: Likes pina coladas
-  log5: and getting caught in the rain
+  log1: The patient stops moving while it is being watched. Its patience did not
+    decrease while it was observed.
+  log2: The patient only removes its blindfold while pursuing staff.
+  log3: The patient responded well to observation. Its patience increased after most
+    sessions.
+  log4: The patient lost interest during therapy. Its patience decreased regardless
+    of the result.
+  log5: Staff were injured during both electric chair treatment and lobotomy. Injuries
+    were less severe when the operation went well.

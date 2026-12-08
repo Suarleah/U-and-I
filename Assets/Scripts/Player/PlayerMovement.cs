@@ -52,6 +52,8 @@ public class PlayerMovement : NetworkBehaviour
         if (IsOwner)
         {
             LocalInstance = this;
+            // add notebook pages for patients picked before this player existed (like the starting lineup)
+            if (PatientManager.Instance) PatientManager.Instance.SyncNotebookPages();
         }
 
         playerName.OnChange += OnNameChanged;
